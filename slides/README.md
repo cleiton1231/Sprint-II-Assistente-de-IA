@@ -1,4 +1,4 @@
-# Slides — EstudoAtivo
+# Slides — EcoMail Triagem
 
 Deck de 9 slides em 16:9, autocontido (CSS embutido, SVG inline, sem CDN e sem fontes externas).
 O arquivo-fonte é [`index.html`](index.html); o PDF final vai em `../docs/slides.pdf`.
@@ -54,10 +54,10 @@ e grava em `assets/screenshots/`.
 
 | Arquivo | Tela | Dica de captura |
 |---|---|---|
-| `01-material.png` | Etapa 1, com imagem carregada e consentimento marcado | Enquadre o dropzone + preview + botão "Analisar imagem" |
-| `02-estudo.png` | Aba de flashcards ou resumo com citação visível | Deixe a citação/fonte legível; evite rolagem no meio de um card |
-| `03-voz.png` | Pergunta gravada, transcrição editável e resposta | Mostre o player e a citação da resposta |
-| `06-historico.png` | Histórico com status + painel de transparência | Mostre um item de sucesso e, se possível, um de erro |
+| `01-email.png` | Entrada do e-mail (print ou texto) com consentimento | Enquadre o print, os campos de assunto/remetente/corpo e o botão de leitura |
+| `02-triagem.png` | Triagem com intenção, urgência, risco e rascunho | Deixe a evidência de um risco e um `[completar]` legíveis |
+| `03-voz.png` | Instrução gravada, transcrição editável e rascunho ajustado | Mostre o player e a citação usada no ajuste |
+| `04-historico.png` | Histórico com status + painel de transparência | Mostre um item de sucesso e, se possível, um de erro |
 
 ### 3.2 Como capturar
 
@@ -69,7 +69,7 @@ e grava em `assets/screenshots/`.
 4. Use a captura do sistema ou as DevTools (⋮ → *Capture screenshot*).
 5. **Oculte qualquer chave**: feche Configurações, não capture o DevTools/aba de rede e confira o
    canto da tela.
-6. Use apenas dados fictícios: nada de nome, CPF, e-mail ou material de terceiros.
+6. Use apenas dados fictícios: nada de e-mail real, nome de cliente, CPF ou senha.
 7. Recorte se necessário, mas mantenha a interface reconhecível. Não desenhe uma tela que não existe.
 8. Salve em PNG (ou JPEG de alta qualidade) e confira o caminho e as maiúsculas/minúsculas.
 
@@ -84,7 +84,7 @@ automaticamente no deck, porque as molduras apontam para `assets/screenshots/rea
 - servem para testar layout e estados;
 - **não** são prova de que a IA respondeu;
 - **não** devem ser usadas nos slides como resultado real, a menos que o slide diga claramente
-  "teste com API simulada".
+  “teste com API simulada”.
 
 Para o deck final, refaça as capturas com chaves reais e respostas reais.
 
@@ -156,11 +156,11 @@ grande e sem corte de texto.
 | # | Slide | Conteúdo |
 |---|---|---|
 | 1 | Capa | Produto, integrantes, disciplina, tags dos serviços |
-| 2 | Problema e valor | Dor, proposta e diferenciais |
-| 3 | IS Canvas | 9 blocos, canvas novo (sem Atividade I) |
-| 4 | Arquitetura | Diagrama com ética local + 3 serviços |
+| 2 | Problema e valor | Dor, proposta e diferenciais de e-mail |
+| 3 | IS Canvas | Evolução Sprint I → II → III e blocos principais |
+| 4 | Arquitetura | Diagrama com ética local + 3 serviços, sem envio |
 | 5 | Telas | 4 prints reais do fluxo |
-| 6 | Ética | Riscos, C1–C12, recusas |
+| 6 | Ética | Riscos de e-mail, C1–C12, recusas |
 | 7 | Demo | Roteiro de 90 s e plano B |
 | 8 | Limitações | Limitações, aprendizados, próximos passos |
 | 9 | Links | Repositório e aplicação + obrigado |

@@ -1,8 +1,8 @@
 // S2 — Texto (Groq LLM).
 // Duas operações:
-//  - generateStudy: transforma o material extraído em resumo, tópicos, flashcards, quiz,
+//  - generateTriage: transforma o material extraído em resumo, tópicos, flashcards, quiz,
 //    glossário, lacunas e avisos (grounding obrigatório, com citação literal);
-//  - answerQuestion: responde uma pergunta (inclusive vinda do áudio) com base no material,
+//  - applyInstruction: responde uma instrução/pergunta (inclusive vinda do áudio) com base no e-mail,
 //    com citação e "grounded".
 // JSON inválido é reparado uma vez; se ainda falhar, lança PARSE com o texto bruto em cause.
 
@@ -115,13 +115,13 @@ function parseStudyContent(content) {
 }
 
 /**
- * Gera material de estudo fundamentado no material extraído.
+ * Gera a triagem e o rascunho de resposta fundamentados no e-mail.
  *
  * @param {{material: string, apiKey: string, signal?: AbortSignal}} params
  * @returns {Promise<{summary: string, topics: Array, flashcards: Array, quiz: Array,
  *   glossary: Array, gaps: string[], warnings: string[]}>}
  */
-export async function generateStudy({ material, apiKey, signal } = {}) {
+export async function generateTriage({ material, tone = 'formal', apiKey, signal } = {}) {
   if (!apiKey) {
     throw new ServiceError({ service: SERVICE, code: 'NO_KEY' });
   }
@@ -130,13 +130,13 @@ export async function generateStudy({ material, apiKey, signal } = {}) {
     throw new ServiceError({
       service: SERVICE,
       code: 'EMPTY',
-      message: 'Envie o material (texto extraído da imagem) antes de gerar o estudo.',
+      message: 'Envie o e-mail (texto ou print) antes de gerar a triagem.',
     });
   }
 
   const messages = [
     { role: 'system', content: STUDY_SYSTEM_PROMPT },
-    { role: 'user', content: buildStudyUserPrompt(text) },
+    { role: 'user', content: buildStudyUserPrompt(text, tone) },
   ];
 
   const first = await chatCompletion({
@@ -205,7 +205,7 @@ export async function generateStudy({ material, apiKey, signal } = {}) {
  * @param {{material: string, question: string, apiKey: string, signal?: AbortSignal}} params
  * @returns {Promise<{answer: string, citation: string, grounded: boolean, warnings: string[]}>}
  */
-export async function answerQuestion({ material, question, apiKey, signal } = {}) {
+export async function applyInstruction({ material, question, tone = 'formal', apiKey, signal } = {}) {
   if (!apiKey) {
     throw new ServiceError({ service: SERVICE, code: 'NO_KEY' });
   }
@@ -230,7 +230,7 @@ export async function answerQuestion({ material, question, apiKey, signal } = {}
     apiKey,
     messages: [
       { role: 'system', content: ANSWER_SYSTEM_PROMPT },
-      { role: 'user', content: buildAnswerUserPrompt({ material: text, question: ask }) },
+      { role: 'user', content: buildAnswerUserPrompt({ material: text, question: ask, tone }) },
     ],
     signal,
     maxTokens: 800,
@@ -279,3 +279,7 @@ export async function answerQuestion({ material, question, apiKey, signal } = {}
 
   return { answer, citation, grounded, warnings: uniqueWarnings(warnings) };
 }
+
+// Aliases históricos (compatibilidade com o contrato anterior).
+export const generateStudy = generateTriage;
+export const answerQuestion = applyInstruction;

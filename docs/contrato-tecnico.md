@@ -1,3 +1,8 @@
+> **Nota:** este contrato fixou as interfaces do primeiro protótipo (EstudoAtivo). No EcoMail
+> Triagem, os serviços foram renomeados para `generateTriage` e `applyInstruction` e o schema
+> ganhou `intent`, `senderTone`, `urgency`, `risks` e `draftReply`. As assinaturas atuais estão no
+> `README.md` e em `docs/sprint3-spec.md`.
+
 # Contrato técnico (não alterar sem combinar)
 
 Este arquivo fixa as interfaces entre os módulos. Leia junto com `AGENTS.md`.

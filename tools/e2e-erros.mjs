@@ -86,7 +86,7 @@ async function main() {
   await page.locator('#key-groq').fill('gsk_teste_simulado_1234567890');
   await page.locator('#key-gemini').fill('chave-gemini-simulada');
   await page.locator('#save-keys').click();
-  await page.locator('#file-input').setInputFiles(join(root, 'assets/exemplos/material-exemplo.png'));
+  await page.locator('#file-input').setInputFiles(join(root, 'assets/exemplos/email-exemplo.png'));
   await page.locator('#consent-check').check({ force: true });
   await page.locator('#analyze-btn').click();
   await page.waitForFunction(() => document.querySelector('#extracted-text')?.value?.length > 20);

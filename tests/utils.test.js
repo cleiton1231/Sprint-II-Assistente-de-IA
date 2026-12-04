@@ -14,9 +14,15 @@ import {
 
 function validStudy() {
   return {
-    summary: 'Resumo do material.',
+    summary: 'Resumo do e-mail.',
+    intent: 'reclamacao',
+    intentEvidence: 'trecho literal',
+    senderTone: 'cordial',
+    toneEvidence: 'trecho literal',
+    urgency: 'media',
+    urgencyReason: 'pedido de reembolso',
     topics: [{ title: 'Tópico', explanation: 'Explicação', source: 'trecho literal' }],
-    flashcards: [{ question: 'Pergunta?', answer: 'Resposta', source: 'trecho literal' }],
+    flashcards: [{ question: 'Ação?', answer: 'Detalhe', source: 'trecho literal' }],
     quiz: [
       {
         question: 'Qual é a correta?',
@@ -27,7 +33,9 @@ function validStudy() {
       },
     ],
     glossary: [{ term: 'Termo', definition: 'Definição' }],
-    gaps: ['não consta no material'],
+    gaps: ['não consta no e-mail'],
+    risks: [{ type: 'dados_sensiveis', description: 'Dado pessoal', evidence: 'trecho', severity: 'media' }],
+    draftReply: 'Olá, [completar].',
     warnings: [],
   };
 }
@@ -91,6 +99,10 @@ test('validateStudy aceita o estudo completo do contrato', () => {
   assert.equal(result.ok, true, result.errors.join('; '));
   assert.deepEqual(result.errors, []);
   assert.equal(result.value.topics[0].title, 'Tópico');
+  assert.equal(result.value.intent, 'reclamacao');
+  assert.equal(result.value.urgency, 'media');
+  assert.equal(result.value.draftReply, 'Olá, [completar].');
+  assert.equal(result.value.risks[0].severity, 'media');
   assert.equal(result.value.quiz[0].correct, 1);
 });
 
@@ -110,12 +122,16 @@ test('validateStudy aceita chaves equivalentes em português', () => {
     ],
     glossario: [{ termo: 'T', definicao: 'D' }],
     lacunas: ['nada'],
+    riscos: [{ tipo: 'phishing', descricao: 'Link suspeito', evidencia: 'trecho', severidade: 'alta' }],
+    rascunho: 'Olá, [completar].',
     avisos: ['ok'],
   });
   assert.equal(result.ok, true, result.errors.join('; '));
   assert.equal(result.value.summary, 'Resumo');
   assert.equal(result.value.quiz[0].correct, 2);
   assert.equal(result.value.quiz[0].options.length, 4);
+  assert.equal(result.value.draftReply, 'Olá, [completar].');
+  assert.equal(result.value.risks[0].type, 'phishing');
 });
 
 test('validateStudy rejeita summary ausente', () => {
@@ -126,6 +142,14 @@ test('validateStudy rejeita summary ausente', () => {
   assert.ok(result.errors.some((error) => /summary/i.test(error)));
   // Ainda devolve o que foi possível aproveitar.
   assert.equal(result.value.topics.length, 1);
+});
+
+test('validateStudy rejeita draftReply ausente', () => {
+  const study = validStudy();
+  delete study.draftReply;
+  const result = validateStudy(study);
+  assert.equal(result.ok, false);
+  assert.ok(result.errors.some((error) => /draftReply/i.test(error)));
 });
 
 test('validateStudy rejeita topics ausente', () => {

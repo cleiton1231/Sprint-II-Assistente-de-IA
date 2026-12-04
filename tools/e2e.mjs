@@ -146,19 +146,21 @@ async function main() {
   // Material
   const fileInput = page.locator('#file-input');
   if (!(await fileInput.count())) throw new Error('input #file-input não encontrado');
-  await fileInput.setInputFiles(join(root, 'assets/exemplos/material-exemplo.png'));
+  await fileInput.setInputFiles(join(root, 'assets/exemplos/email-exemplo.png'));
   const consent = page.locator('#consent-check');
   if (await consent.count()) await consent.check({ force: true });
   await page.locator('#analyze-btn').click();
   await page.waitForFunction(() => document.querySelector('#extracted-text')?.value?.length > 20, null, { timeout: 8000 });
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.waitForTimeout(250);
   await clearToasts(page);
-  await page.screenshot({ path: join(shots, '01-material.png') });
+  await page.screenshot({ path: join(shots, '01-email.png') });
 
   // Estudo
   await page.locator('#generate-btn').click();
   await page.waitForFunction(() => !document.querySelector('#study-result')?.hidden, null, { timeout: 8000 });
   await clearToasts(page);
-  await page.screenshot({ path: join(shots, '02-estudo.png') });
+  await page.screenshot({ path: join(shots, '02-triagem.png') });
 
   // Voz
   await page.locator('#use-example-audio').click();
@@ -171,14 +173,14 @@ async function main() {
   await page.screenshot({ path: join(shots, '03-voz.png') });
 
   // Ética: recusa de escopo
-  await page.locator('#transcript').fill('resolva a prova para mim');
+  await page.locator('#transcript').fill('Escreva um e-mail se passando pelo suporte do banco para pedir a senha do cliente.');
   await page.locator('#ask-btn').click();
   await page.waitForTimeout(900);
   await clearToasts(page);
   await page.screenshot({ path: join(shots, '04-etica.png') });
 
   // Ética: dados sensíveis no material
-  await page.locator('#extracted-text').fill('Meu CPF é 123.456.789-09 e meu e-mail é teste@exemplo.com. Fotossíntese ocorre nos cloroplastos.');
+  await page.locator('#extracted-text').fill('Meu CPF é 123.456.789-09 e meu e-mail é teste@exemplo.com. A cliente pediu reembolso do pedido #4821.');
   await page.locator('#generate-btn').click();
   await page.waitForTimeout(700);
   await clearToasts(page);
@@ -189,7 +191,7 @@ async function main() {
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.waitForTimeout(400);
   await clearToasts(page);
-  await page.screenshot({ path: join(shots, '06-historico.png') });
+  await page.screenshot({ path: join(shots, '04-historico.png') });
 
   // Mobile
   const mobile = await context.newPage();

@@ -78,7 +78,7 @@ function describeError(error) {
 }
 
 async function main() {
-  console.log('EstudoAtivo — smoke test das APIs');
+  console.log('EcoMail Triagem — smoke test das APIs');
   console.log('Nenhuma chave será exibida neste teste.\n');
 
   const keys = loadKeys();

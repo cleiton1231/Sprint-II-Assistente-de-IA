@@ -1,8 +1,8 @@
-// Configuração central do EstudoAtivo.
+// Configuração central do EcoMail Triagem.
 // NUNCA coloque chaves de API neste arquivo. As chaves vêm da interface do usuário
 // e ficam apenas em sessionStorage.
-export const APP_NAME = 'EstudoAtivo';
-export const APP_VERSION = '1.0.0';
+export const APP_NAME = 'EcoMail Triagem';
+export const APP_VERSION = '3.0.0';
 
 export const CONFIG = Object.freeze({
   providers: {
@@ -38,16 +38,27 @@ export const CONFIG = Object.freeze({
     maxRetries: 2,
   },
   storage: {
-    keys: 'estudoAtivo.keys.v1',
-    consent: 'estudoAtivo.consent.v1',
-    onboarded: 'estudoAtivo.onboarded.v1',
-    history: 'estudoAtivo.history.v1',
-    audit: 'estudoAtivo.audit.v1',
+    keys: 'ecomail.keys.v1',
+    consent: 'ecomail.consent.v1',
+    onboarded: 'ecomail.onboarded.v1',
+    history: 'ecomail.history.v1',
+    audit: 'ecomail.audit.v1',
   },
   examples: {
-    image: './assets/exemplos/material-exemplo.png',
-    audio: './assets/exemplos/pergunta-exemplo.mp3',
+    image: './assets/exemplos/email-exemplo.png',
+    audio: './assets/exemplos/instrucao-exemplo.mp3',
     audioMime: 'audio/mpeg',
+    emailText: `De: Mariana Lopes
+Para: Equipe EcoMail
+Assunto: Cobrança duplicada — pedido #4821
+
+Olá, tudo bem?
+
+Fui cobrada duas vezes no cartão pelo pedido #4821. O protocolo do primeiro atendimento é 99812.
+Preciso do reembolso e gostaria de confirmar o prazo. Podem me ajudar?
+
+Obrigada,
+Mariana Lopes`,
   },
 });
 

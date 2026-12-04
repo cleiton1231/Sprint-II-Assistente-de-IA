@@ -1,5 +1,11 @@
 # AGENTS.md — Sprint 3 (TI2): MVP de Sistema Inteligente com 3 serviços de IA
 
+> **Nota de contexto (Sprint 3):** este foi o contrato de execução do primeiro protótipo
+> **EstudoAtivo**. O projeto desta entrega evoluiu para **EcoMail Triagem** (Sprint I → II → III),
+> descrito em `docs/sprint3-spec.md` e no `README.md`. As regras de ouro, a ética e o processo de
+> validação continuam válidos; os nomes de produto e o fluxo multimodal foram adaptados.
+
+
 > **Leia este arquivo inteiro antes de editar qualquer coisa.**
 > Ele é o contrato de execução do projeto. Se algo aqui conflitar com o enunciado oficial da
 > disciplina, o enunciado vence — registre o conflito em `docs/decisoes.md` e avise o aluno.

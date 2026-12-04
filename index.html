@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.groq.com https://generativelanguage.googleapis.com; img-src 'self' data: blob:; media-src 'self' blob: data:; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'self'">
 <meta name="referrer" content="no-referrer">
-<meta name="description" content="EstudoAtivo — transforme a foto do seu material em resumo, flashcards, quiz e respostas por voz, com a fonte à vista e limites explícitos.">
+<meta name="description" content="EcoMail Triagem — transforme um e-mail em resumo, classificação, ações e rascunho de resposta revisável, com a fonte à vista.">
 <link rel="icon" href="data:,">
-<title>EstudoAtivo — da foto ao estudo verificável</title>
+<title>EcoMail Triagem — do e-mail à resposta revisável</title>
 <link rel="stylesheet" href="./css/styles.css">
 </head>
 <body>
@@ -20,10 +20,10 @@
 <header class="site-header">
   <div class="header-inner">
     <div class="brand">
-      <span class="brand-mark" aria-hidden="true">EA</span>
+      <span class="brand-mark" aria-hidden="true">EM</span>
       <span class="brand-text">
-        <span class="brand-name">EstudoAtivo</span>
-        <span class="brand-tagline">da foto ao estudo verificável</span>
+        <span class="brand-name">EcoMail Triagem</span>
+        <span class="brand-tagline">do e-mail à resposta revisável</span>
       </span>
     </div>
     <nav class="header-nav" aria-label="Navegação principal">
@@ -37,7 +37,7 @@
 </header>
 
 <main id="main">
-  <h1 class="visually-hidden">EstudoAtivo — transforme fotos do seu material em estudo ativo verificável</h1>
+  <h1 class="visually-hidden">EcoMail Triagem — transforme um e-mail em triagem e rascunho revisável</h1>
 
   <div class="service-status" aria-label="Status dos serviços de IA">
     <div class="service-status__item" id="status-vision" aria-live="polite"></div>
@@ -52,25 +52,25 @@
         <div class="step-head">
           <span class="step-number" aria-hidden="true">1</span>
           <div>
-            <h2 id="step-material-title">Foto do material</h2>
-            <p class="step-subtitle">Envie, fotografe, arraste ou cole uma imagem da sua apostila, quadro ou anotação.</p>
+            <h2 id="step-material-title">E-mail recebido</h2>
+            <p class="step-subtitle">Envie um print/foto do e-mail, arraste o arquivo ou cole o texto abaixo.</p>
           </div>
         </div>
 
         <div class="dropzone" id="dropzone">
-          <p class="dropzone__title">Arraste a imagem aqui</p>
-          <p class="dropzone__hint" id="dropzone-hint">JPG, PNG ou WebP, até 10 MB. A imagem é reduzida para 1600 px e reencodada em JPEG (remove EXIF) antes de ir ao Gemini.</p>
+          <p class="dropzone__title">Arraste o print do e-mail aqui</p>
+          <p class="dropzone__hint" id="dropzone-hint">JPG, PNG ou WebP, até 10 MB. A imagem é reduzida para 1600 px e reencodada em JPEG (remove EXIF) antes de ir ao Gemini. Você também pode colar o texto.</p>
           <div class="dropzone__actions">
             <button type="button" class="btn btn-primary" id="pick-file-btn">Escolher arquivo</button>
             <button type="button" class="btn" id="camera-btn">Usar câmera</button>
-            <button type="button" class="btn btn-ghost" id="use-example-image">Usar imagem de exemplo</button>
+            <button type="button" class="btn btn-ghost" id="use-example-image">Usar print de exemplo</button>
           </div>
-          <input class="visually-hidden" type="file" id="file-input" accept="image/jpeg,image/png,image/webp" aria-label="Selecionar imagem do material">
-          <input class="visually-hidden" type="file" id="camera-input" accept="image/*" capture="environment" aria-label="Tirar foto do material">
+          <input class="visually-hidden" type="file" id="file-input" accept="image/jpeg,image/png,image/webp" aria-label="Selecionar print do e-mail">
+          <input class="visually-hidden" type="file" id="camera-input" accept="image/*" capture="environment" aria-label="Tirar foto do e-mail">
         </div>
 
         <div class="preview" id="image-preview-wrap" hidden>
-          <img id="image-preview" class="preview__img" alt="Prévia da imagem do material selecionado">
+          <img id="image-preview" class="preview__img" alt="Prévia do print do e-mail selecionado">
           <div class="preview__info">
             <p id="image-meta" class="muted small"></p>
             <button type="button" class="btn btn-ghost btn-small" id="clear-image-btn">Remover imagem</button>
@@ -80,14 +80,21 @@
         <label class="check" for="consent-check">
           <input type="checkbox" id="consent-check">
           <span>
-            Confirmo que tenho direito de usar este material e que ele não contém dados pessoais de terceiros.
+            Confirmo que tenho base legítima para usar este e-mail e que removi dados de terceiros desnecessários.
             Entendo que a imagem será enviada ao Google Gemini e o texto ao Groq (veja o painel de transparência).
           </span>
         </label>
 
         <div class="actions-row">
-          <button type="button" class="btn btn-primary btn-large" id="analyze-btn" disabled>Analisar imagem</button>
+          <button type="button" class="btn btn-primary btn-large" id="analyze-btn" disabled>Ler print do e-mail</button>
           <span class="muted small">Serviço 1 • Visão</span>
+        </div>
+
+        <div class="field mt-1">
+          <label class="field-label" for="email-paste">Ou cole o e-mail (assunto e corpo)</label>
+          <textarea id="email-paste" class="textarea" rows="6" placeholder="De: ...&#10;Assunto: ...&#10;&#10;Corpo do e-mail..."></textarea>
+          <p class="field-hint">Você pode colar o texto e gerar a triagem sem enviar imagem. O print é opcional.</p>
+          <button type="button" class="btn btn-ghost btn-small" id="use-example-text">Usar e-mail de exemplo</button>
         </div>
       </section>
 
@@ -95,12 +102,12 @@
         <div class="step-head">
           <span class="step-number" aria-hidden="true">2</span>
           <div>
-            <h2 id="step-analysis-title">Leitura da imagem</h2>
-            <p class="step-subtitle">O texto extraído é editável: corrija erros de leitura antes de gerar o estudo.</p>
+            <h2 id="step-analysis-title">Conteúdo do e-mail</h2>
+            <p class="step-subtitle">O conteúdo é editável: corrija erros de leitura e complete o que faltar antes de gerar a triagem.</p>
           </div>
         </div>
 
-        <p class="muted" id="analysis-empty">Ainda não há análise. Envie uma imagem e clique em “Analisar imagem”. O resultado aparece aqui e pode ser editado.</p>
+        <p class="muted" id="analysis-empty">Ainda não há conteúdo. Envie um print ou cole o e-mail no campo da etapa 1; o texto aparece aqui e pode ser editado.</p>
         <div id="vision-refusal" hidden></div>
 
         <div id="analysis-result" hidden>
@@ -113,13 +120,13 @@
           <div id="sensitive-alert" class="alert alert--danger" role="alert" hidden></div>
           <div id="analysis-warnings" class="notes" hidden></div>
 
-          <label class="field-label" for="extracted-text">Texto extraído (editável)</label>
-          <p class="field-hint" id="extracted-hint">Corrija erros de leitura antes de gerar o estudo. <span id="char-count">0 caracteres</span></p>
+          <label class="field-label" for="extracted-text">E-mail (editável)</label>
+          <p class="field-hint" id="extracted-hint">Corrija erros de leitura e complete assunto/corpo antes de gerar a triagem. <span id="char-count">0 caracteres</span></p>
           <textarea id="extracted-text" class="textarea" rows="10" spellcheck="true" aria-describedby="extracted-hint"></textarea>
 
           <div class="analysis-grid">
             <section aria-labelledby="analysis-topics-title">
-              <h3 id="analysis-topics-title" class="h3-small">Tópicos identificados</h3>
+              <h3 id="analysis-topics-title" class="h3-small">Elementos identificados</h3>
               <ul class="tag-list" id="analysis-topics"></ul>
             </section>
             <section aria-labelledby="analysis-illegible-title">
@@ -128,8 +135,17 @@
             </section>
           </div>
 
+          <div class="field">
+            <label class="field-label" for="tone-select">Tom da resposta</label>
+            <select id="tone-select" class="input">
+              <option value="formal">Formal</option>
+              <option value="direto">Direto</option>
+              <option value="empatico">Empático</option>
+            </select>
+            <p class="field-hint">O rascunho será escrito neste tom. Você revisa antes de copiar.</p>
+          </div>
           <div class="actions-row">
-            <button type="button" class="btn btn-primary btn-large" id="generate-btn" disabled>Gerar estudo</button>
+            <button type="button" class="btn btn-primary btn-large" id="generate-btn" disabled>Gerar triagem</button>
             <span class="muted small">Serviço 2 • Texto (Groq)</span>
           </div>
         </div>
@@ -139,12 +155,12 @@
         <div class="step-head">
           <span class="step-number" aria-hidden="true">3</span>
           <div>
-            <h2 id="step-study-title">Material de estudo</h2>
-            <p class="step-subtitle">Resumo, flashcards, quiz e glossário fundamentados no texto, com a fonte de cada item.</p>
+            <h2 id="step-study-title">Triagem e resposta</h2>
+            <p class="step-subtitle">Resumo, intenção, urgência, ações e rascunho de resposta com a fonte de cada item.</p>
           </div>
         </div>
 
-        <p class="muted" id="study-empty">Depois de analisar a imagem, clique em “Gerar estudo”. Tudo o que aparecer aqui é um rascunho de IA e precisa da sua revisão.</p>
+        <p class="muted" id="study-empty">Depois de colar o e-mail ou ler o print, clique em “Gerar triagem”. Tudo o que aparecer aqui é um rascunho de IA e precisa da sua revisão.</p>
         <div id="study-refusal" hidden></div>
 
         <div id="study-result" hidden>
@@ -153,12 +169,12 @@
             <span class="muted small" id="study-meta"></span>
           </div>
 
-          <div class="tabs" id="study-tabs" role="tablist" aria-label="Seções do estudo">
+          <div class="tabs" id="study-tabs" role="tablist" aria-label="Seções da triagem">
             <button type="button" class="tab is-active" role="tab" id="tab-btn-summary" aria-controls="tab-summary" aria-selected="true" data-tab="summary">Resumo</button>
-            <button type="button" class="tab" role="tab" id="tab-btn-flashcards" aria-controls="tab-flashcards" aria-selected="false" tabindex="-1" data-tab="flashcards">Flashcards</button>
-            <button type="button" class="tab" role="tab" id="tab-btn-quiz" aria-controls="tab-quiz" aria-selected="false" tabindex="-1" data-tab="quiz">Quiz</button>
-            <button type="button" class="tab" role="tab" id="tab-btn-glossary" aria-controls="tab-glossary" aria-selected="false" tabindex="-1" data-tab="glossary">Glossário</button>
-            <button type="button" class="tab" role="tab" id="tab-btn-gaps" aria-controls="tab-gaps" aria-selected="false" tabindex="-1" data-tab="gaps">Lacunas</button>
+            <button type="button" class="tab" role="tab" id="tab-btn-flashcards" aria-controls="tab-flashcards" aria-selected="false" tabindex="-1" data-tab="flashcards">Ações</button>
+            <button type="button" class="tab" role="tab" id="tab-btn-quiz" aria-controls="tab-quiz" aria-selected="false" tabindex="-1" data-tab="quiz">Resposta</button>
+            <button type="button" class="tab" role="tab" id="tab-btn-glossary" aria-controls="tab-glossary" aria-selected="false" tabindex="-1" data-tab="glossary">Triagem</button>
+            <button type="button" class="tab" role="tab" id="tab-btn-gaps" aria-controls="tab-gaps" aria-selected="false" tabindex="-1" data-tab="gaps">Faltantes</button>
           </div>
 
           <div id="tab-summary" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-summary"></div>
@@ -185,8 +201,8 @@
         <div class="step-head">
           <span class="step-number" aria-hidden="true">4</span>
           <div>
-            <h2 id="step-audio-title">Pergunte por voz</h2>
-            <p class="step-subtitle">Grave ou envie uma pergunta. O áudio é transcrito e respondido com base no material.</p>
+            <h2 id="step-audio-title">Instrução por voz</h2>
+            <p class="step-subtitle">Grave ou envie uma instrução. O áudio é transcrito e usado para ajustar a resposta com base no e-mail.</p>
           </div>
         </div>
 
@@ -195,7 +211,7 @@
         </div>
 
         <div class="audio-controls">
-          <button type="button" class="btn btn-primary" id="record-btn">Gravar pergunta</button>
+          <button type="button" class="btn btn-primary" id="record-btn">Gravar instrução</button>
           <button type="button" class="btn btn-danger" id="stop-record-btn" hidden>Parar gravação</button>
           <span class="record-dot" id="record-indicator" hidden aria-hidden="true"></span>
           <span class="record-timer" id="record-timer">00:00</span>
@@ -213,7 +229,7 @@
           <div class="actions-row">
             <span id="audio-meta" class="muted small"></span>
             <button type="button" class="btn btn-ghost btn-small" id="clear-audio-btn">Remover áudio</button>
-            <button type="button" class="btn btn-primary" id="transcribe-btn" disabled>Transcrever pergunta</button>
+            <button type="button" class="btn btn-primary" id="transcribe-btn" disabled>Transcrever instrução</button>
           </div>
         </div>
 
@@ -221,16 +237,16 @@
         <div id="audio-sensitive-alert" class="alert alert--danger" role="alert" hidden></div>
 
         <label class="field-label" for="transcript">Transcrição (editável)</label>
-        <p class="field-hint">Confira o que foi entendido antes de perguntar. Corrija erros de sotaque, ruído ou nomes próprios.</p>
+        <p class="field-hint">Confira o que foi entendido antes de aplicar a instrução. Corrija erros de sotaque, ruído ou nomes próprios.</p>
         <textarea id="transcript" class="textarea" rows="4" placeholder="A transcrição aparece aqui depois de enviar o áudio."></textarea>
 
         <div class="actions-row">
-          <button type="button" class="btn btn-primary btn-large" id="ask-btn">Perguntar</button>
+          <button type="button" class="btn btn-primary btn-large" id="ask-btn">Aplicar instrução</button>
           <span class="muted small">Serviços 3 + 2 • Áudio e Texto</span>
         </div>
 
         <div id="answer-area" class="answer" aria-live="polite">
-          <p class="muted" id="answer-empty">A resposta fundamentada no seu material aparece aqui, com citação.</p>
+          <p class="muted" id="answer-empty">A resposta ou o rascunho ajustado aparece aqui, com citação do e-mail.</p>
         </div>
       </section>
 
@@ -256,7 +272,7 @@
         <p class="muted small">O que sai do seu navegador, para quem e quando. Nunca enviamos conteúdo para um servidor nosso.</p>
         <ul class="flow-list">
           <li><strong>Imagem → Google Gemini</strong> — extração de texto. <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Política do Google</a></li>
-          <li><strong>Texto e pergunta → Groq</strong> — geração de estudo e resposta. <a href="https://groq.com/privacy-policy/" target="_blank" rel="noopener noreferrer">Política da Groq</a></li>
+          <li><strong>Texto e pergunta → Groq</strong> — triagem e resposta. <a href="https://groq.com/privacy-policy/" target="_blank" rel="noopener noreferrer">Política da Groq</a></li>
           <li><strong>Áudio → Groq</strong> — transcrição (Whisper). <a href="https://groq.com/privacy-policy/" target="_blank" rel="noopener noreferrer">Política da Groq</a></li>
         </ul>
         <h3 class="h3-small">Log de auditoria</h3>
@@ -270,13 +286,13 @@
 </main>
 
 <footer class="site-footer">
-  <p id="ai-disclaimer-footer" class="footer-disclaimer">Conteúdo gerado por IA pode conter erros. Verifique antes de usar. Não use para decisões médicas, jurídicas ou financeiras.</p>
+  <p id="ai-disclaimer-footer" class="footer-disclaimer">Conteúdo gerado por IA pode conter erros. Revise antes de copiar ou enviar. O app não envia e-mails automaticamente e não substitui orientação médica, jurídica ou financeira.</p>
   <p class="muted small footer-links">
     <a href="https://console.groq.com/docs" target="_blank" rel="noopener noreferrer">Documentação Groq</a>
     <span aria-hidden="true">·</span>
     <a href="https://ai.google.dev/gemini-api/docs" target="_blank" rel="noopener noreferrer">Documentação Gemini</a>
     <span aria-hidden="true">·</span>
-    <span id="app-version">EstudoAtivo v1.0.0</span>
+    <span id="app-version">EcoMail Triagem v1.0.0</span>
     <span aria-hidden="true">·</span>
     <span>Projeto acadêmico sem backend</span>
   </p>
@@ -284,23 +300,23 @@
 
 <dialog id="onboarding-modal" class="dialog" aria-labelledby="onboarding-title">
   <div class="dialog__head">
-    <h2 id="onboarding-title">Bem-vindo ao EstudoAtivo</h2>
+    <h2 id="onboarding-title">Bem-vindo ao EcoMail Triagem</h2>
   </div>
   <div class="dialog__body">
-    <p>Transforme uma foto do seu material em um plano de estudo verificável — resumo, flashcards, quiz e respostas por voz — com a fonte à vista.</p>
+    <p>Transforme um e-mail (texto ou print) em uma triagem acionável e um rascunho de resposta revisável — com a fonte à vista, [completar] nos dados ausentes e revisão humana.</p>
 
     <h3>Três serviços de IA, três tipos de entrada</h3>
     <ul class="plain-list">
-      <li><strong>Visão (Google Gemini):</strong> lê a foto e extrai o texto.</li>
-      <li><strong>Texto (Groq):</strong> gera o estudo e responde suas perguntas a partir do material.</li>
-      <li><strong>Áudio (Groq Whisper):</strong> transcreve a pergunta que você falar.</li>
+      <li><strong>Visão (Google Gemini):</strong> lê o print e extrai o e-mail.</li>
+      <li><strong>Texto (Groq):</strong> classifica o e-mail e redige a resposta a partir do conteúdo.</li>
+      <li><strong>Áudio (Groq Whisper):</strong> transcreve a instrução que você falar.</li>
     </ul>
 
     <h3>Suas chaves, seu controle</h3>
     <p>Você informa suas próprias chaves de teste em Configurações. Elas ficam apenas nesta aba do navegador (<em>sessionStorage</em>) e somem ao fechar. Não temos servidor.</p>
 
     <h3>IA com limites explícitos</h3>
-    <p>Todo conteúdo aqui é um <strong>rascunho gerado por IA</strong> e pode conter erros, omissões ou viés. Revise antes de usar. O app não resolve provas, não escreve trabalho autoral e não dá orientação médica, jurídica ou financeira. Dados pessoais são detectados e mascarados antes do envio ao modelo de texto.</p>
+    <p>Todo conteúdo aqui é um <strong>rascunho gerado por IA</strong> e pode conter erros, omissões ou viés. Revise antes de copiar ou enviar. O app não envia e-mails automaticamente, não cria phishing/impersonação/spam e não dá orientação médica, jurídica ou financeira. Dados sensíveis são detectados e podem ser mascarados antes do envio ao modelo de texto.</p>
     <p class="muted small">Fluxo de dados: a imagem vai ao Google Gemini; o texto e as perguntas ao Groq; o áudio ao Groq. Nada é armazenado em servidor nosso. O histórico fica neste navegador e pode ser apagado.</p>
   </div>
   <div class="dialog__actions">
@@ -360,18 +376,18 @@
   <div class="dialog__body">
     <h3>O que o app faz</h3>
     <ul class="plain-list">
-      <li>Lê uma foto do seu material com visão computacional (Gemini).</li>
-      <li>Gera resumo, tópicos, flashcards, quiz e glossário com citações do material (Groq).</li>
-      <li>Transcreve uma pergunta falada (Groq Whisper) e responde com base no material.</li>
+      <li>Lê um print/foto do e-mail com visão computacional (Gemini).</li>
+      <li>Gera resumo, intenção, urgência, ações e rascunho de resposta com citações do e-mail (Groq).</li>
+      <li>Transcreve uma instrução falada (Groq Whisper) e ajusta a resposta com base no e-mail.</li>
       <li>Mantém um histórico local com status, exportação e limpeza.</li>
     </ul>
 
     <h3>O que ele não faz</h3>
     <ul class="plain-list">
-      <li>Não resolve provas ou avaliações em andamento.</li>
-      <li>Não escreve trabalho autoral para entrega.</li>
+      <li>Não envia e-mails automaticamente; o envio exige revisão humana.</li>
+      <li>Não cria phishing, impersonação ou spam.</li>
       <li>Não dá diagnóstico médico, orientação jurídica ou recomendação financeira.</li>
-      <li>Não processa dados pessoais de terceiros.</li>
+      <li>Não processa dados de terceiros sem base legítima.</li>
       <li>Não garante acerto: o conteúdo é rascunho e pode alucinar.</li>
     </ul>
 
@@ -382,7 +398,7 @@
     <ul class="plain-list">
       <li>Imagem: até 10 MB, redimensionada para 1600 px e convertida em JPEG.</li>
       <li>Áudio: até 2 minutos e 25 MB; transcrição editável.</li>
-      <li>Texto do material: até 30 mil caracteres por geração.</li>
+      <li>Texto do e-mail: até 30 mil caracteres por geração.</li>
       <li>Classificador de escopo e scanner de dados são heurísticos, não um moderador profissional.</li>
     </ul>
   </div>
@@ -423,7 +439,7 @@
 <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="false"></div>
 
 <noscript>
-  <p class="noscript">O EstudoAtivo precisa de JavaScript com ES Modules para funcionar. Ative o JavaScript ou use um navegador atualizado.</p>
+  <p class="noscript">O EcoMail Triagem precisa de JavaScript com ES Modules para funcionar. Ative o JavaScript ou use um navegador atualizado.</p>
 </noscript>
 
 <script type="module" src="./js/app.js"></script>

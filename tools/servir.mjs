@@ -48,5 +48,5 @@ createServer(async (req, res) => {
     res.end('404 — arquivo não encontrado');
   }
 }).listen(port, () => {
-  console.log(`EstudoAtivo em http://localhost:${port}/`);
+  console.log(`EcoMail Triagem em http://localhost:${port}/`);
 });

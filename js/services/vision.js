@@ -80,7 +80,7 @@ function readCandidateText(candidate) {
 }
 
 /**
- * Analisa uma imagem de material de estudo.
+ * Analisa uma imagem de e-mail ou documento de atendimento.
  *
  * @param {{file: File|Blob, apiKey: string, signal?: AbortSignal}} params
  * @returns {Promise<{text: string, topics: string[], quality: 'alta'|'media'|'baixa',
@@ -189,7 +189,7 @@ export async function analyzeImage({ file, apiKey, signal } = {}) {
   }
   const result = parsed.value;
 
-  // Recusa de escopo: imagem que não é material de estudo.
+  // Recusa de escopo: imagem que não é um e-mail ou documento de atendimento.
   const scopeError = asString(
     pickField(result, ['erro_escopo', 'erroEscopo', 'scope_error', 'scopeError']),
     300,
@@ -199,7 +199,7 @@ export async function analyzeImage({ file, apiKey, signal } = {}) {
       service: SERVICE,
       code: 'SAFETY',
       scope: true,
-      message: `A imagem não parece ser material de estudo: ${scopeError}`,
+      message: `A imagem não parece ser um e-mail: ${scopeError}`,
       detail: scopeError,
       cause: { raw: result },
     });
@@ -240,7 +240,7 @@ export async function analyzeImage({ file, apiKey, signal } = {}) {
 
   const warnings = asStringArray(pickField(result, ['avisos', 'warnings']), 10, 300);
   if (quality === 'baixa') {
-    warnings.push('A qualidade da imagem foi classificada como baixa. Confira o texto antes de gerar o estudo.');
+    warnings.push('A qualidade da imagem foi classificada como baixa. Confira o texto antes de gerar a triagem.');
   }
   if (illegible.length) {
     warnings.push('Há trechos ilegíveis que não foram transcritos. Revise o texto extraído.');

@@ -1,4 +1,4 @@
-// Utilitários do EstudoAtivo.
+// Utilitários do EcoMail Triagem.
 // - Funções puras (testáveis em Node): safeJsonParse, validateStudy, clampText, formatBytes,
 //   formatDuration, escapeHtml.
 // - Funções de navegador (imagem, base64, download): usadas apenas pela UI/serviços.
@@ -17,8 +17,11 @@ const STUDY_LIMITS = Object.freeze({
   quiz: 10,
   glossary: 30,
   gaps: 12,
+  risks: 10,
   warnings: 10,
+  draftReply: 5000,
   title: 300,
+  evidence: 500,
   field: 1200,
   source: 500,
 });
@@ -155,12 +158,52 @@ function asStringArray(value, maxItems, maxLength) {
 function emptyStudy() {
   return {
     summary: '',
+    intent: 'outro',
+    intentEvidence: '',
+    senderTone: 'neutro',
+    toneEvidence: '',
+    urgency: 'baixa',
+    urgencyReason: '',
     topics: [],
     flashcards: [],
     quiz: [],
     glossary: [],
     gaps: [],
+    risks: [],
+    draftReply: '',
     warnings: [],
+  };
+}
+
+function pickEnum(value, allowed, fallback) {
+  const normalized = asString(value, 40)
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+  return allowed.includes(normalized) ? normalized : fallback;
+}
+
+function normalizeRisk(item, index, errors) {
+  if (!item || typeof item !== 'object') {
+    errors.push(`risks[${index}] não é um objeto.`);
+    return null;
+  }
+  const description = asString(
+    pickField(item, ['description', 'descricao', 'descrição', 'detail']),
+    STUDY_LIMITS.field,
+  );
+  if (!description) {
+    errors.push(`risks[${index}] sem "description".`);
+    return null;
+  }
+  return {
+    type: asString(pickField(item, ['type', 'tipo']), 60) || 'outro',
+    description,
+    evidence: asString(
+      pickField(item, ['evidence', 'evidencia', 'evidência', 'source', 'fonte']),
+      STUDY_LIMITS.evidence,
+    ),
+    severity: pickEnum(pickField(item, ['severity', 'severidade']), ['baixa', 'media', 'alta'], 'media'),
   };
 }
 
@@ -306,6 +349,34 @@ export function validateStudy(value) {
   const summary = asString(pickField(value, ['summary', 'resumo']), STUDY_LIMITS.summary);
   if (!summary) errors.push('summary ausente ou vazio.');
 
+  const intent = pickEnum(
+    pickField(value, ['intent', 'intencao', 'intenção']),
+    ['pedido', 'cobranca', 'reclamacao', 'informacao', 'outro'],
+    'outro',
+  );
+  const intentEvidence = asString(
+    pickField(value, ['intentEvidence', 'intent_evidence', 'evidencia_intencao']),
+    STUDY_LIMITS.evidence,
+  );
+  const senderTone = pickEnum(
+    pickField(value, ['senderTone', 'sender_tone', 'tom']),
+    ['neutro', 'cordial', 'impaciente', 'agressivo', 'urgente'],
+    'neutro',
+  );
+  const toneEvidence = asString(
+    pickField(value, ['toneEvidence', 'tone_evidence', 'evidencia_tom']),
+    STUDY_LIMITS.evidence,
+  );
+  const urgency = pickEnum(
+    pickField(value, ['urgency', 'urgencia', 'urgência']),
+    ['baixa', 'media', 'alta'],
+    'baixa',
+  );
+  const urgencyReason = asString(
+    pickField(value, ['urgencyReason', 'urgency_reason', 'justificativa_urgencia']),
+    STUDY_LIMITS.field,
+  );
+
   const topics = normalizeItemList(
     pickField(value, ['topics', 'topicos', 'tópicos']),
     STUDY_LIMITS.topics,
@@ -320,13 +391,10 @@ export function validateStudy(value) {
     errors,
     'flashcards',
   );
-  const quiz = normalizeItemList(
-    pickField(value, ['quiz', 'questions', 'perguntas']),
-    STUDY_LIMITS.quiz,
-    normalizeQuizItem,
-    errors,
-    'quiz',
-  );
+  const quizRaw = pickField(value, ['quiz', 'questions', 'perguntas']);
+  const quiz = Array.isArray(quizRaw)
+    ? normalizeItemList(quizRaw, STUDY_LIMITS.quiz, normalizeQuizItem, errors, 'quiz')
+    : [];
   const glossary = normalizeItemList(
     pickField(value, ['glossary', 'glossario', 'glossário']),
     STUDY_LIMITS.glossary,
@@ -335,23 +403,40 @@ export function validateStudy(value) {
     'glossary',
   );
 
+  const risksRaw = pickField(value, ['risks', 'riscos']);
+  const risks = Array.isArray(risksRaw)
+    ? normalizeItemList(risksRaw, STUDY_LIMITS.risks, normalizeRisk, errors, 'risks')
+    : [];
   const gapsRaw = pickField(value, ['gaps', 'lacunas']);
   const gaps = asStringArray(Array.isArray(gapsRaw) ? gapsRaw : [], STUDY_LIMITS.gaps, 400);
   const warningsRaw = pickField(value, ['warnings', 'avisos']);
   const warnings = asStringArray(Array.isArray(warningsRaw) ? warningsRaw : [], STUDY_LIMITS.warnings, 400);
+  const draftReply = asString(
+    pickField(value, ['draftReply', 'draft_reply', 'rascunho', 'resposta']),
+    STUDY_LIMITS.draftReply,
+  );
+  if (!draftReply) errors.push('draftReply ausente ou vazio.');
 
   const study = {
     summary,
+    intent,
+    intentEvidence,
+    senderTone,
+    toneEvidence,
+    urgency,
+    urgencyReason,
     topics,
     flashcards,
     quiz,
     glossary,
     gaps,
+    risks,
+    draftReply,
     warnings,
   };
 
-  if (!summary && !topics.length && !flashcards.length) {
-    errors.push('Resposta sem conteúdo de estudo aproveitável.');
+  if (!summary && !topics.length && !flashcards.length && !draftReply) {
+    errors.push('Resposta sem conteúdo de triagem aproveitável.');
   }
 
   return { ok: errors.length === 0, value: study, errors };

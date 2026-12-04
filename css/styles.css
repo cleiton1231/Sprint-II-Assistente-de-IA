@@ -1562,3 +1562,61 @@ select {
     scroll-behavior: auto !important;
   }
 }
+
+/* --- EcoMail Triagem: ajustes de conteúdo --- */
+.mt-1 { margin-top: 1rem; }
+
+.draft-box {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-small);
+  padding: 14px;
+  background: var(--surface-muted);
+  display: grid;
+  gap: 10px;
+}
+
+.draft-text {
+  white-space: pre-wrap;
+  margin: 0;
+}
+
+.risk-card {
+  border-left: 3px solid var(--warning);
+  background: #fffbeb;
+  border-radius: var(--radius-small);
+  padding: 12px 14px;
+  margin: 10px 0;
+}
+
+.risk-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.chip--intent,
+.chip--tone {
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+}
+
+.chip--urgency-alta,
+.chip--risk-alta {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.chip--urgency-media,
+.chip--risk-media {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+
+.chip--urgency-baixa,
+.chip--risk-baixa {
+  background: var(--success-soft);
+  color: var(--success);
+}

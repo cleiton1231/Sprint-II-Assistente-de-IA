@@ -1,5 +1,5 @@
 /**
- * Persistência local do EstudoAtivo.
+ * Persistência local do EcoMail Triagem.
  *
  * Chaves de API: sessionStorage (somem ao fechar a aba).
  * Histórico e auditoria: localStorage (persistem no navegador).

@@ -1,5 +1,5 @@
 /**
- * Camada de UI do EstudoAtivo.
+ * Camada de UI do EcoMail Triagem.
  *
  * Regra de ouro: nenhum dado vindo de modelo é inserido com innerHTML.
  * Toda saída é construída com createElement/textContent.
@@ -364,10 +364,10 @@ function citation(source) {
   const wrap = createEl('div', { className: 'citation' });
   const value = typeof source === 'string' ? source.trim() : '';
   if (!value || /^não consta/i.test(value)) {
-    wrap.appendChild(createEl('span', { className: 'citation__empty', text: 'Fonte: não consta no material' }));
+    wrap.appendChild(createEl('span', { className: 'citation__empty', text: 'Fonte: não consta no e-mail' }));
     return wrap;
   }
-  wrap.appendChild(createEl('span', { className: 'citation__label', text: 'Fonte no material' }));
+  wrap.appendChild(createEl('span', { className: 'citation__label', text: 'Fonte no e-mail' }));
   wrap.appendChild(createEl('blockquote', { className: 'citation__quote', text: value }));
   return wrap;
 }
@@ -390,41 +390,41 @@ function safeText(value, fallback = '') {
 
 export function renderStudy(study) {
   const summaryPanel = $('#tab-summary');
-  const flashcardsPanel = $('#tab-flashcards');
-  const quizPanel = $('#tab-quiz');
-  const glossaryPanel = $('#tab-glossary');
+  const actionsPanel = $('#tab-flashcards');
+  const replyPanel = $('#tab-quiz');
+  const triagePanel = $('#tab-glossary');
   const gapsPanel = $('#tab-gaps');
-  for (const panel of [summaryPanel, flashcardsPanel, quizPanel, glossaryPanel, gapsPanel]) clear(panel);
+  for (const panel of [summaryPanel, actionsPanel, replyPanel, triagePanel, gapsPanel]) clear(panel);
 
   if (!study || typeof study !== 'object') return;
 
-  /* Resumo + tópicos */
+  const chip = (label, value, kind = '') => {
+    const item = createEl('span', { className: `chip ${kind}`.trim() });
+    item.textContent = `${label}: ${value || '—'}`;
+    return item;
+  };
+
+  /* Resumo + classificação */
   if (summaryPanel) {
     summaryPanel.appendChild(aiBadgeRow());
-    summaryPanel.appendChild(createEl('h3', { text: 'Resumo' }));
+    summaryPanel.appendChild(createEl('h3', { text: 'Resumo do e-mail' }));
     summaryPanel.appendChild(
-      createEl('p', {
-        className: 'prose',
-        text: safeText(study.summary, 'não consta no material')
-      })
+      createEl('p', { className: 'prose', text: safeText(study.summary, 'não consta no e-mail') })
     );
 
-    const topics = safeArray(study.topics);
-    if (topics.length) {
-      summaryPanel.appendChild(createEl('h3', { text: 'Tópicos explicados' }));
-      topics.forEach((topic) => {
-        const card = createEl('article', { className: 'study-card' });
-        card.appendChild(createEl('h4', { text: safeText(topic?.title, 'Tópico') }));
-        card.appendChild(
-          createEl('p', {
-            className: 'prose',
-            text: safeText(topic?.explanation, 'não consta no material')
-          })
-        );
-        card.appendChild(citation(topic?.source));
-        summaryPanel.appendChild(card);
-      });
+    const chips = createEl('div', { className: 'analysis-meta' });
+    chips.appendChild(chip('Intenção', safeText(study.intent, 'outro'), 'chip--intent'));
+    chips.appendChild(chip('Tom do remetente', safeText(study.senderTone, 'neutro'), 'chip--tone'));
+    chips.appendChild(chip('Urgência', safeText(study.urgency, 'baixa'), `chip--urgency-${safeText(study.urgency, 'baixa')}`));
+    summaryPanel.appendChild(chips);
+
+    if (study.urgencyReason) {
+      summaryPanel.appendChild(
+        createEl('p', { className: 'field-hint', text: `Urgência: ${safeText(study.urgencyReason)}` })
+      );
     }
+    if (study.intentEvidence) summaryPanel.appendChild(citation(study.intentEvidence));
+    if (study.toneEvidence) summaryPanel.appendChild(citation(study.toneEvidence));
 
     const warnings = safeArray(study.warnings);
     if (warnings.length) {
@@ -433,160 +433,133 @@ export function renderStudy(study) {
     }
   }
 
-  /* Flashcards */
-  if (flashcardsPanel) {
-    flashcardsPanel.appendChild(aiBadgeRow());
-    const flashcards = safeArray(study.flashcards);
-    if (!flashcards.length) {
-      flashcardsPanel.appendChild(createEl('p', { className: 'muted', text: 'Nenhum flashcard foi gerado.' }));
+  /* Ações recomendadas */
+  if (actionsPanel) {
+    actionsPanel.appendChild(aiBadgeRow());
+    actionsPanel.appendChild(createEl('h3', { text: 'Ações recomendadas' }));
+    const actions = safeArray(study.flashcards);
+    if (!actions.length) {
+      actionsPanel.appendChild(createEl('p', { className: 'muted', text: 'Nenhuma ação foi sugerida.' }));
     }
-    flashcards.forEach((card, index) => {
+    actions.forEach((action, index) => {
       const article = createEl('article', { className: 'study-card' });
-      article.appendChild(createEl('h4', { text: `${index + 1}. ${safeText(card?.question, 'Pergunta')}` }));
-
-      const answer = createEl('div', { className: 'flashcard-answer', attrs: { hidden: true } });
-      answer.appendChild(
-        createEl('p', {
-          className: 'prose',
-          children: [createEl('strong', { text: 'Resposta: ' }), safeText(card?.answer, 'não consta no material')]
-        })
+      article.appendChild(createEl('h4', { text: `${index + 1}. ${safeText(action?.question, 'Ação')}` }));
+      article.appendChild(
+        createEl('p', { className: 'prose', text: safeText(action?.answer, 'não consta no e-mail') })
       );
-      answer.appendChild(citation(card?.source));
-
-      const toggle = createEl('button', {
-        className: 'btn btn-small',
-        text: 'Mostrar resposta',
-        attrs: { type: 'button', 'aria-expanded': 'false' }
-      });
-      toggle.addEventListener('click', () => {
-        const showing = !answer.hidden;
-        answer.hidden = showing;
-        toggle.setAttribute('aria-expanded', showing ? 'false' : 'true');
-        toggle.textContent = showing ? 'Mostrar resposta' : 'Ocultar resposta';
-      });
-
-      article.appendChild(toggle);
-      article.appendChild(answer);
-      flashcardsPanel.appendChild(article);
+      article.appendChild(citation(action?.source));
+      actionsPanel.appendChild(article);
     });
   }
 
-  /* Quiz */
-  if (quizPanel) {
-    quizPanel.appendChild(aiBadgeRow());
-    quizPanel.appendChild(
+  /* Rascunho de resposta */
+  if (replyPanel) {
+    replyPanel.appendChild(aiBadgeRow());
+    replyPanel.appendChild(createEl('h3', { text: 'Rascunho de resposta' }));
+    replyPanel.appendChild(
       createEl('p', {
         className: 'muted small',
-        text: 'Escolha uma alternativa e confira. O app não calcula nota: o objetivo é revisar.'
+        text: 'Revise o tom, os dados e os trechos [completar] antes de copiar. O app não envia e-mails.'
       })
     );
-    const quiz = safeArray(study.quiz);
-    if (!quiz.length) {
-      quizPanel.appendChild(createEl('p', { className: 'muted', text: 'Nenhuma questão foi gerada.' }));
-    }
-
-    quiz.forEach((question, index) => {
-      const options = safeArray(question?.options).map((option) => safeText(option));
-      const correct = Number(question?.correct);
-      const item = createEl('article', { className: 'quiz-item study-card' });
-      item.appendChild(createEl('h4', { text: `${index + 1}. ${safeText(question?.question, 'Questão')}` }));
-
-      const optionsWrap = createEl('div');
-      options.forEach((option, optionIndex) => {
-        const label = createEl('label', { className: 'quiz-option' });
-        const input = createEl('input', {
-          attrs: { type: 'radio', name: `quiz-${index}-${quizRenderId}`, value: String(optionIndex) }
-        });
-        label.appendChild(input);
-        label.appendChild(createEl('span', { text: option || `Alternativa ${optionIndex + 1}` }));
-        optionsWrap.appendChild(label);
-      });
-      item.appendChild(optionsWrap);
-
-      const feedback = createEl('div', { className: 'quiz-feedback', attrs: { 'aria-live': 'polite' } });
-      const check = createEl('button', {
-        className: 'btn btn-small',
-        text: 'Conferir resposta',
+    const draft = safeText(study.draftReply, '');
+    if (!draft) {
+      replyPanel.appendChild(createEl('p', { className: 'muted', text: 'O modelo não gerou um rascunho.' }));
+    } else {
+      const box = createEl('div', { className: 'draft-box' });
+      box.appendChild(createEl('p', { className: 'prose draft-text', text: draft }));
+      const copy = createEl('button', {
+        className: 'btn btn-small btn-primary',
+        text: 'Copiar rascunho',
         attrs: { type: 'button' }
       });
-
-      check.addEventListener('click', () => {
-        const selected = optionsWrap.querySelector('input:checked');
-        if (!selected) {
-          feedback.className = 'quiz-feedback is-error';
-          feedback.textContent = 'Escolha uma alternativa antes de conferir.';
-          return;
+      copy.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(draft);
+          toast('Rascunho copiado. Revise antes de enviar.', 'success');
+        } catch {
+          const area = document.createElement('textarea');
+          area.value = draft;
+          area.style.position = 'fixed';
+          area.style.opacity = '0';
+          document.body.appendChild(area);
+          area.select();
+          try { document.execCommand('copy'); toast('Rascunho copiado. Revise antes de enviar.', 'success'); }
+          catch { toast('Não foi possível copiar. Selecione o texto manualmente.', 'error'); }
+          area.remove();
         }
-
-        const chosen = Number(selected.value);
-        const validCorrect = Number.isInteger(correct) && correct >= 0 && correct < options.length;
-
-        $$('input', optionsWrap).forEach((input) => {
-          input.disabled = true;
-        });
-        $$('.quiz-option', optionsWrap).forEach((label, optionIndex) => {
-          if (validCorrect && optionIndex === correct) label.classList.add('is-correct');
-          if (optionIndex === chosen && validCorrect && chosen !== correct) label.classList.add('is-wrong');
-        });
-
-        const correctText = validCorrect ? options[correct] : 'não consta no material';
-        const isRight = validCorrect && chosen === correct;
-        feedback.className = `quiz-feedback ${isRight ? 'is-ok' : 'is-error'}`;
-        feedback.textContent = isRight
-          ? 'Você acertou. Compare a justificativa com o material.'
-          : `A alternativa correta é: ${correctText}`;
-
-        const explanation = safeText(question?.explanation);
-        if (explanation) feedback.appendChild(createEl('p', { text: explanation }));
-        feedback.appendChild(citation(question?.source));
-
-        check.disabled = true;
-        item.classList.add('is-locked');
       });
+      box.appendChild(copy);
+      replyPanel.appendChild(box);
+    }
+  }
 
-      item.appendChild(check);
-      item.appendChild(feedback);
-      quizPanel.appendChild(item);
+  /* Triagem: pontos-chave, riscos e dados extraídos */
+  if (triagePanel) {
+    triagePanel.appendChild(aiBadgeRow());
+    const topics = safeArray(study.topics);
+    triagePanel.appendChild(createEl('h3', { text: 'Pontos-chave' }));
+    if (!topics.length) {
+      triagePanel.appendChild(createEl('p', { className: 'muted', text: 'Nenhum ponto-chave foi extraído.' }));
+    }
+    topics.forEach((topic, index) => {
+      const card = createEl('article', { className: 'study-card' });
+      card.appendChild(createEl('h4', { text: `${index + 1}. ${safeText(topic?.title, 'Ponto')}` }));
+      card.appendChild(
+        createEl('p', { className: 'prose', text: safeText(topic?.explanation, 'não consta no e-mail') })
+      );
+      card.appendChild(citation(topic?.source));
+      triagePanel.appendChild(card);
     });
-  }
 
-  /* Glossário */
-  if (glossaryPanel) {
-    glossaryPanel.appendChild(aiBadgeRow());
+    triagePanel.appendChild(createEl('h3', { text: 'Riscos identificados' }));
+    const risks = safeArray(study.risks);
+    if (!risks.length) {
+      triagePanel.appendChild(createEl('p', { className: 'muted', text: 'Nenhum risco foi sinalizado.' }));
+    }
+    risks.forEach((risk) => {
+      const card = createEl('article', { className: 'risk-card' });
+      const head = createEl('div', { className: 'risk-head' });
+      head.appendChild(createEl('strong', { text: safeText(risk?.type, 'risco') }));
+      head.appendChild(createEl('span', { className: `chip chip--risk-${safeText(risk?.severity, 'media')}`, text: `Severidade: ${safeText(risk?.severity, 'media')}` }));
+      card.appendChild(head);
+      card.appendChild(createEl('p', { className: 'prose', text: safeText(risk?.description, 'não consta no e-mail') }));
+      if (risk?.evidence) card.appendChild(citation(risk.evidence));
+      triagePanel.appendChild(card);
+    });
+
     const glossary = safeArray(study.glossary);
-    if (!glossary.length) {
-      glossaryPanel.appendChild(createEl('p', { className: 'muted', text: 'Nenhum termo foi gerado.' }));
+    if (glossary.length) {
+      triagePanel.appendChild(createEl('h3', { text: 'Dados extraídos' }));
+      const list = createEl('dl', { className: 'glossary-list' });
+      for (const entry of glossary) {
+        const item = createEl('div', { className: 'glossary-item' });
+        item.appendChild(createEl('dt', { text: safeText(entry?.term, 'Dado') }));
+        item.appendChild(createEl('dd', { text: safeText(entry?.definition, 'não consta no e-mail') }));
+        list.appendChild(item);
+      }
+      triagePanel.appendChild(list);
     }
-    const list = createEl('dl', { className: 'glossary-list' });
-    for (const entry of glossary) {
-      const item = createEl('div', { className: 'glossary-item' });
-      item.appendChild(createEl('dt', { text: safeText(entry?.term, 'Termo') }));
-      item.appendChild(createEl('dd', { text: safeText(entry?.definition, 'não consta no material') }));
-      list.appendChild(item);
-    }
-    glossaryPanel.appendChild(list);
   }
 
-  /* Lacunas */
+  /* Dados faltantes */
   if (gapsPanel) {
     gapsPanel.appendChild(aiBadgeRow());
     const gaps = safeArray(study.gaps).map((gap) => safeText(gap)).filter(Boolean);
+    gapsPanel.appendChild(createEl('h3', { text: 'Dados faltantes' }));
     if (gaps.length) {
       const list = createEl('ul', { className: 'notes' });
       for (const gap of gaps) list.appendChild(createEl('li', { text: gap }));
       gapsPanel.appendChild(list);
     } else {
       gapsPanel.appendChild(
-        createEl('p', {
-          className: 'muted',
-          text: 'O modelo não apontou lacunas — isso não garante que o conteúdo esteja completo. Confira no material.'
-        })
+        createEl('p', { className: 'muted', text: 'O modelo não apontou dados faltantes; isso não garante que o e-mail esteja completo.' })
       );
     }
     gapsPanel.appendChild(
       createEl('p', {
         className: 'field-hint',
-        text: 'Quando algo não está no material, o esperado é aparecer "não consta no material".'
+        text: 'No rascunho, todo dado ausente deve aparecer como [completar]. Nunca invente prazo, valor ou protocolo.'
       })
     );
   }
@@ -611,11 +584,11 @@ export function renderAnswer(answer, container) {
 
   const card = createEl('article', { className: 'study-card' });
   card.appendChild(aiBadge());
-  card.appendChild(createEl('h3', { text: 'Resposta' }));
+  card.appendChild(createEl('h3', { text: 'Resposta / instrução' }));
   card.appendChild(
     createEl('p', {
       className: 'prose',
-      text: safeText(answer.answer, 'não consta no material')
+      text: safeText(answer.answer, 'não consta no e-mail')
     })
   );
 
@@ -623,7 +596,7 @@ export function renderAnswer(answer, container) {
     card.appendChild(
       createEl('div', {
         className: 'alert alert--warning',
-        text: 'O modelo não encontrou esta resposta no material. Trate como não confirmado.'
+        text: 'O modelo não encontrou esta resposta no e-mail. Trate como não confirmado.'
       })
     );
   }
@@ -643,7 +616,7 @@ export function resetAnswer(container) {
   target.appendChild(
     createEl('p', {
       className: 'muted',
-      text: 'A resposta fundamentada no seu material aparece aqui, com citação.'
+      text: 'A resposta ou o rascunho ajustado aparece aqui, com citação do e-mail.'
     })
   );
 }
@@ -812,80 +785,73 @@ function quizLetter(index) {
 export function buildStudyMarkdown(payload = {}) {
   const { material = '', study = null, answer = null, createdAt = new Date().toISOString() } = payload;
   const lines = [];
-  lines.push('# EstudoAtivo — material de estudo', '');
+  lines.push('# EcoMail Triagem — análise do e-mail', '');
   lines.push(`Gerado em: ${formatDateTime(createdAt)}`, '');
-  lines.push(
-    '> Aviso: conteúdo gerado por IA • rascunho. Pode conter erros, omissões ou viés. Revise antes de usar.'
-  );
+  lines.push('> Aviso: conteúdo gerado por IA • rascunho. Pode conter erros, omissões ou viés. Revise antes de copiar ou enviar.');
   lines.push('');
 
-  if (material) {
-    lines.push('## Material (texto extraído)', '', material, '');
-  }
+  if (material) lines.push('## E-mail (texto)', '', material, '');
 
   if (study) {
-    lines.push('## Resumo', '', safeText(study.summary, 'não consta no material'), '');
+    lines.push('## Resumo', '', safeText(study.summary, 'não consta no e-mail'), '');
+    lines.push(
+      `**Intenção:** ${safeText(study.intent, 'outro')}  `,
+      `**Tom do remetente:** ${safeText(study.senderTone, 'neutro')}  `,
+      `**Urgência:** ${safeText(study.urgency, 'baixa')}${study.urgencyReason ? ` — ${safeText(study.urgencyReason)}` : ''}`,
+      ''
+    );
+    if (study.intentEvidence) lines.push(`> Evidência da intenção: ${safeText(study.intentEvidence)}`, '');
+    if (study.toneEvidence) lines.push(`> Evidência do tom: ${safeText(study.toneEvidence)}`, '');
 
     const topics = safeArray(study.topics);
     if (topics.length) {
-      lines.push('## Tópicos explicados', '');
+      lines.push('## Pontos-chave', '');
       topics.forEach((topic, index) => {
-        lines.push(`### ${index + 1}. ${safeText(topic?.title, 'Tópico')}`, '');
-        lines.push(safeText(topic?.explanation, 'não consta no material'), '');
-        lines.push(`> Fonte: ${safeText(topic?.source, 'não consta no material')}`, '');
+        lines.push(`### ${index + 1}. ${safeText(topic?.title, 'Ponto')}`, '');
+        lines.push(safeText(topic?.explanation, 'não consta no e-mail'), '');
+        lines.push(`> Fonte: ${safeText(topic?.source, 'não consta no e-mail')}`, '');
       });
     }
 
-    const flashcards = safeArray(study.flashcards);
-    if (flashcards.length) {
-      lines.push('## Flashcards', '');
-      flashcards.forEach((card, index) => {
-        lines.push(`### ${index + 1}. ${safeText(card?.question, 'Pergunta')}`, '');
-        lines.push(`**Resposta:** ${safeText(card?.answer, 'não consta no material')}`, '');
-        lines.push(`> Fonte: ${safeText(card?.source, 'não consta no material')}`, '');
+    const actions = safeArray(study.flashcards);
+    if (actions.length) {
+      lines.push('## Ações recomendadas', '');
+      actions.forEach((action, index) => {
+        lines.push(`### ${index + 1}. ${safeText(action?.question, 'Ação')}`, '');
+        lines.push(safeText(action?.answer, ''), '');
+        lines.push(`> Fonte: ${safeText(action?.source, 'não consta no e-mail')}`, '');
       });
     }
 
-    const quiz = safeArray(study.quiz);
-    if (quiz.length) {
-      lines.push('## Quiz', '');
-      quiz.forEach((question, index) => {
-        lines.push(`### ${index + 1}. ${safeText(question?.question, 'Questão')}`, '');
-        safeArray(question?.options).forEach((option, optionIndex) => {
-          lines.push(`- ${quizLetter(optionIndex)}) ${safeText(option)}`);
-        });
-        const correct = Number(question?.correct);
-        lines.push(
-          '',
-          `**Resposta correta:** ${
-            Number.isInteger(correct) && correct >= 0 ? quizLetter(correct) : 'não consta no material'
-          }`,
-          '',
-          `**Justificativa:** ${safeText(question?.explanation, 'não consta no material')}`,
-          '',
-          `> Fonte: ${safeText(question?.source, 'não consta no material')}`,
-          ''
-        );
+    lines.push('## Rascunho de resposta', '', safeText(study.draftReply, 'não gerado'), '');
+
+    const gaps = safeArray(study.gaps).map((gap) => safeText(gap)).filter(Boolean);
+    lines.push('## Dados faltantes', '');
+    if (gaps.length) {
+      for (const gap of gaps) lines.push(`- ${gap}`);
+    } else {
+      lines.push('- O modelo não apontou dados faltantes; isso não garante que o e-mail esteja completo.');
+    }
+    lines.push('', '> Todo dado ausente no rascunho deve aparecer como [completar].', '');
+
+    const risks = safeArray(study.risks);
+    if (risks.length) {
+      lines.push('## Riscos', '');
+      risks.forEach((risk) => {
+        lines.push(`- **${safeText(risk?.type, 'risco')}** (${safeText(risk?.severity, 'media')}): ${safeText(risk?.description, '')}`);
+        if (risk?.evidence) lines.push(`  > Evidência: ${safeText(risk.evidence)}`);
       });
+      lines.push('');
     }
 
     const glossary = safeArray(study.glossary);
     if (glossary.length) {
-      lines.push('## Glossário', '');
+      lines.push('## Dados extraídos', '');
       for (const entry of glossary) {
-        lines.push(`- **${safeText(entry?.term, 'Termo')}:** ${safeText(entry?.definition, 'não consta no material')}`);
+        lines.push(`- **${safeText(entry?.term, 'Dado')}:** ${safeText(entry?.definition, 'não consta no e-mail')}`);
       }
       lines.push('');
     }
-
-    const gaps = safeArray(study.gaps).map((gap) => safeText(gap)).filter(Boolean);
-    lines.push('## Lacunas', '');
-    if (gaps.length) {
-      for (const gap of gaps) lines.push(`- ${gap}`);
-    } else {
-      lines.push('- O modelo não apontou lacunas; isso não garante que o conteúdo esteja completo.');
-    }
-    lines.push('');
 
     const warnings = safeArray(study.warnings).map((warning) => safeText(warning)).filter(Boolean);
     if (warnings.length) {
@@ -896,15 +862,13 @@ export function buildStudyMarkdown(payload = {}) {
   }
 
   if (answer) {
-    lines.push('## Resposta à pergunta', '');
-    lines.push(safeText(answer.answer, 'não consta no material'), '');
-    lines.push(`> Fonte: ${safeText(answer.citation, 'não consta no material')}`, '');
-    lines.push(`Fundamentada no material: ${answer.grounded === true ? 'sim' : 'não'}`, '');
+    lines.push('## Resposta à instrução', '');
+    lines.push(safeText(answer.answer, 'não consta no e-mail'), '');
+    lines.push(`> Fonte: ${safeText(answer.citation, 'não consta no e-mail')}`, '');
+    lines.push(`Fundamentada no e-mail: ${answer.grounded === true ? 'sim' : 'não'}`, '');
     const warnings = safeArray(answer.warnings).map((warning) => safeText(warning)).filter(Boolean);
-    if (warnings.length) {
-      for (const warning of warnings) lines.push(`- ${warning}`);
-      lines.push('');
-    }
+    for (const warning of warnings) lines.push(`- ${warning}`);
+    if (warnings.length) lines.push('');
   }
 
   return lines.join('\n');
@@ -914,12 +878,12 @@ export function buildStudyJson(payload = {}) {
   const { material = '', study = null, answer = null, createdAt = new Date().toISOString() } = payload;
   return JSON.stringify(
     {
-      app: 'EstudoAtivo',
+      app: 'EcoMail Triagem',
       generatedAt: createdAt,
-      notice: 'Conteúdo gerado por IA • rascunho. Revise antes de usar.',
+      notice: 'Conteúdo gerado por IA • rascunho. Revise antes de copiar ou enviar.',
       material,
       study,
-      answer
+      answer,
     },
     null,
     2
@@ -928,7 +892,7 @@ export function buildStudyJson(payload = {}) {
 
 export function buildHistoryMarkdown(entries) {
   const items = Array.isArray(entries) ? entries : [];
-  const lines = ['# EstudoAtivo — histórico da sessão', '', `Exportado em: ${formatDateTime(new Date().toISOString())}`, ''];
+  const lines = ['# EcoMail Triagem — histórico da sessão', '', `Exportado em: ${formatDateTime(new Date().toISOString())}`, ''];
   lines.push('> Aviso: as saídas registradas foram geradas por IA e podem conter erros.', '');
 
   if (!items.length) {
@@ -956,7 +920,7 @@ export function buildHistoryMarkdown(entries) {
 export function buildHistoryJson(entries) {
   return JSON.stringify(
     {
-      app: 'EstudoAtivo',
+      app: 'EcoMail Triagem',
       exportedAt: new Date().toISOString(),
       notice: 'Histórico local. Nenhuma chave de API é armazenada aqui.',
       entries: Array.isArray(entries) ? entries : []
@@ -967,5 +931,5 @@ export function buildHistoryJson(entries) {
 }
 
 export function exportFileName(extension, date = new Date()) {
-  return `estudo-ativo-${dateStamp(date)}.${extension}`;
+  return `ecomail-${dateStamp(date)}.${extension}`;
 }

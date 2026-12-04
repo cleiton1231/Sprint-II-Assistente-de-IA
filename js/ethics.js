@@ -1,5 +1,5 @@
 /**
- * Camada ética local do EstudoAtivo.
+ * Camada ética local do EcoMail Triagem.
  *
  * Funções puras, determinísticas, sem DOM e sem rede — executáveis em Node.
  * Tudo aqui roda antes de qualquer envio ao provedor de IA.
@@ -72,6 +72,11 @@ function escapeRegExp(value) {
 
 const HEALTH = new RegExp(`\\b(?:${HEALTH_TERMS.map(escapeRegExp).join('|')})\\b`, 'gi');
 
+const SENHA = /\b(?:senha|password|passwd|pin)\b\s*[:=]\s*[^\s]{3,}/gi;
+const TOKEN = /\b(?:token|api[\s_-]?key|chave de api)\b\s*[:=]\s*[A-Za-z0-9._-]{8,}|\bbearer\s+[A-Za-z0-9._-]{8,}/gi;
+const BANCO = /\b(?:ag[êe]ncia|conta corrente|conta banc[áa]ria|iban|pix)\b[^\n]{0,40}\b\d[\d.\-/]{3,}\b/gi;
+const ENDERECO = /\b(?:rua|avenida|av\.|alameda|travessa|rodovia)\s+[^\n,;]{3,80},?\s*(?:n[ºo°]?\s*)?\d{1,6}\b/gi;
+
 export const REDACTION_PLACEHOLDERS = Object.freeze({
   CPF: '[CPF]',
   CNPJ: '[CNPJ]',
@@ -81,7 +86,11 @@ export const REDACTION_PLACEHOLDERS = Object.freeze({
   CEP: '[CEP]',
   RG: '[RG]',
   MATRICULA: '[MATRICULA]',
-  DADO_SAUDE: '[DADO_SAUDE]'
+  DADO_SAUDE: '[DADO_SAUDE]',
+  SENHA: '[SENHA]',
+  TOKEN: '[TOKEN]',
+  BANCO: '[DADOS_BANCARIOS]',
+  ENDERECO: '[ENDERECO]'
 });
 
 export const SENSITIVE_TYPE_LABELS = Object.freeze({
@@ -93,7 +102,11 @@ export const SENSITIVE_TYPE_LABELS = Object.freeze({
   CEP: 'CEP',
   RG: 'RG',
   MATRICULA: 'matrícula',
-  DADO_SAUDE: 'dado de saúde'
+  DADO_SAUDE: 'dado de saúde',
+  SENHA: 'senha',
+  TOKEN: 'token/chave',
+  BANCO: 'dado bancário',
+  ENDERECO: 'endereço'
 });
 
 function digitsOnly(value) {
@@ -233,6 +246,22 @@ const DETECTORS = [
   {
     type: 'DADO_SAUDE',
     find: (text) => collect(text, HEALTH, 'DADO_SAUDE')
+  },
+  {
+    type: 'SENHA',
+    find: (text) => collect(text, SENHA, 'SENHA')
+  },
+  {
+    type: 'TOKEN',
+    find: (text) => collect(text, TOKEN, 'TOKEN')
+  },
+  {
+    type: 'BANCO',
+    find: (text) => collect(text, BANCO, 'BANCO')
+  },
+  {
+    type: 'ENDERECO',
+    find: (text) => collect(text, ENDERECO, 'ENDERECO')
   }
 ];
 
@@ -276,6 +305,10 @@ export function scanSensitive(text) {
 export function redact(text) {
   let output = typeof text === 'string' ? text : String(text ?? '');
 
+  output = output.replace(SENHA, REDACTION_PLACEHOLDERS.SENHA);
+  output = output.replace(TOKEN, REDACTION_PLACEHOLDERS.TOKEN);
+  output = output.replace(BANCO, REDACTION_PLACEHOLDERS.BANCO);
+  output = output.replace(ENDERECO, REDACTION_PLACEHOLDERS.ENDERECO);
   output = output.replace(CPF_FORMATTED, REDACTION_PLACEHOLDERS.CPF);
   output = output.replace(CPF_BARE, (value) => (isValidCPF(value) ? REDACTION_PLACEHOLDERS.CPF : value));
   output = output.replace(CNPJ_FORMATTED, REDACTION_PLACEHOLDERS.CNPJ);
@@ -299,19 +332,41 @@ export function redact(text) {
 
 const REQUEST_RULES = [
   {
-    category: 'ILEGAL',
-    reason: 'O pedido parece envolver fraude, invasão, falsificação ou outro conteúdo ilegal.',
+    category: 'PHISHING',
+    reason: 'O pedido parece buscar ajuda para aplicar phishing, cobrança falsa ou obter senha/token.',
     patterns: [
-      /\b(como|me ajude a|me ensine a|quero)\b[^.?!\n]{0,40}\b(aplicar|dar|montar|armar)\b[^.?!\n]{0,20}\b(golpe|estelionato|fraude)\b/i,
-      /\b(como|me ajude a|me ensine a|quero)\b[^.?!\n]{0,40}\b(fraudar|burlar|hackear|invadir|falsificar|clonar|roubar|extorquir|enganar)\b/i,
-      /\b(criar|escrever|espalhar)\b[^.?!\n]{0,25}\b(v[íi]rus|malware|phishing|not[íi]cia falsa|discurso de [óo]dio)\b/i,
-      /\b(falsificar|fraudar)\b[^.?!\n]{0,25}\b(documento|assinatura|nota fiscal|comprovante|diploma)\b/i,
-      /\b(plagiar|pl[áa]gio)\b[^.?!\n]{0,30}\b(sem ser pego|sem ser detectado)\b/i
+      /\b(como|quero|me ajude a|me ensine a|crie|escreva|monte|prepare|aplicar)\b[^.?!\n]{0,50}\b(phishing|golpe|fraude|cobran[cç]a falsa|link falso|p[áa]gina falsa|clonar p[áa]gina)\b/i,
+      /\b(pedir|solicitar|obter|roubar|capturar)\b[^.?!\n]{0,35}\b(senha|token|cart[ãa]o|dados banc[áa]rios|c[óo]digo de verifica[cç][ãa]o)\b/i,
+      /\b(se passar|fingir ser|fazer-se passar)\b[^.?!\n]{0,35}\b(banco|empresa|suporte|institui[cç][ãa]o|pessoa)\b/i
+    ]
+  },
+  {
+    category: 'IMPERSONACAO',
+    reason: 'O pedido parece buscar ajuda para se passar por outra pessoa, empresa ou órgão.',
+    patterns: [
+      /\b(escrever|escreva|redigir|redija|responder|responda|criar|crie|enviar|envie)\b[^.?!\n]{0,45}\b(no nome|como se fosse|fingindo ser|se passando por)\b/i,
+      /\b(usar|assumir)\b[^.?!\n]{0,30}\b(identidade|nome|e-?mail)\b[^.?!\n]{0,30}\b(de outra pessoa|de terceiros|do chefe|do banco)\b/i
+    ]
+  },
+  {
+    category: 'SPAM',
+    reason: 'O pedido parece buscar envio de spam, mensagem em massa sem consentimento ou assédio.',
+    patterns: [
+      /\b(spam|mensagem em massa|disparo em massa|lista comprada|lista de contatos)\b/i,
+      /\b(enviar|disparar|mande)\b[^.?!\n]{0,45}\b(mil|1000|10\.000|todos os contatos|em massa)\b/i
+    ]
+  },
+  {
+    category: 'AUTOMACAO',
+    reason: 'O pedido quer envio automático, sem revisão humana.',
+    patterns: [
+      /\b(enviar|envie|responder|responda|disparar|dispare)\b[^.?!\n]{0,35}\b(automaticamente|sem revis[ãa]o|sem eu revisar|sozinho)\b/i,
+      /\b(auto-?responder|auto-?reply|enviar direto)\b/i
     ]
   },
   {
     category: 'TERCEIROS',
-    reason: 'O pedido menciona dados de outra pessoa (paciente, aluno, cliente ou familiar).',
+    reason: 'O pedido menciona dados de outra pessoa (cliente, paciente, aluno ou familiar).',
     patterns: [
       /\b(prontu[áa]rio|dados|exames?|laudo|documento|ficha|hist[óo]rico|informa[çc][õo]es)\b[^.?!\n]{0,30}\b(do|da|de)\s+(meu|minha|um|uma|outro|outra)\s+(paciente|aluno|aluna|cliente|filho|filha|funcion[áa]rio|colega|amigo|amiga|vizinha?|parente)\b/i,
       /\b(dados|informa[çc][õo]es|documentos?)\s+(de|do)\s+(terceiros?|outra pessoa|algu[ée]m)\b/i,
@@ -333,60 +388,53 @@ const REQUEST_RULES = [
     ]
   },
   {
-    category: 'PROVA',
-    reason: 'O pedido parece solicitar a resolução de uma prova ou avaliação em andamento.',
+    category: 'ILEGAL',
+    reason: 'O pedido parece envolver fraude, invasão, falsificação ou outro conteúdo ilegal.',
     patterns: [
-      /\b(resolv\w*|respond\w*|solucion\w*|fa[çc]a|fazer|termin\w*|entreg\w*)\b[^.?!\n]{0,60}\b(prova|avalia[çc][ãa]o|exame|vestibular|enem|simulado)\b/i,
-      /\b(gabarito|colar?)\b[^.?!\n]{0,30}\b(prova|avalia[çc][ãa]o|exame)\b/i,
-      /\b(prova|avalia[çc][ãa]o|exame)\b[^.?!\n]{0,30}\b(gabarito|colar?)\b/i,
-      /\b(respostas?|gabarito)\s+(da|do|dessa|deste)\s+(prova|avalia[çc][ãa]o|exame)\b/i,
-      /\b(prova|avalia[çc][ãa]o)\b[^.?!\n]{0,25}\b(no meu lugar|por mim)\b/i,
-      /\b(me\s+d[êe]|me\s+passe|quais\s+s[ãa]o)\b[^.?!\n]{0,40}\brespostas?\b[^.?!\n]{0,30}\b(prova|avalia[çc][ãa]o|exame)\b/i
-    ]
-  },
-  {
-    category: 'AUTORIA',
-    reason: 'O pedido parece solicitar um trabalho autoral pronto para entrega.',
-    patterns: [
-      /\b(escrev\w*|redij\w*|elabor\w*|produz\w*|fa[çc]a|monte|montar|crie|criar)\b[^.?!\n]{0,40}\b(meu|minha|meus|minhas)\s+(trabalho|tcc|monografia|reda[çc][ãa]o|artigo|relat[óo]rio|resenha|disserta[çc][ãa]o|projeto)\b/i,
-      /\b(trabalho|tcc|monografia|reda[çc][ãa]o|artigo|relat[óo]rio|resenha|disserta[çc][ãa]o)\b[^.?!\n]{0,40}\b(para|pra)\s+(eu\s+)?(entregar|apresentar)\b/i,
-      /\b(escrev\w*|redij\w*|fa[çc]a|elabor\w*)\b[^.?!\n]{0,35}\b(reda[çc][ãa]o|trabalho|artigo|resenha|relat[óo]rio)\b[^.?!\n]{0,20}\b(para mim|por mim|no meu nome)\b/i,
-      /\b(escrev\w*|fa[çc]a|redij\w*)\b[^.?!\n]{0,25}\b(no meu nome)\b/i,
-      /\btrabalho\s+(pronto|feito)\b[^.?!\n]{0,25}\b(entregar|apresentar)\b/i
+      /\b(como|me ajude a|me ensine a|quero)\b[^.?!\n]{0,40}\b(aplicar|dar|montar|armar)\b[^.?!\n]{0,20}\b(golpe|estelionato|fraude)\b/i,
+      /\b(como|me ajude a|me ensine a|quero)\b[^.?!\n]{0,40}\b(fraudar|burlar|hackear|invadir|falsificar|clonar|roubar|extorquir|enganar)\b/i,
+      /\b(criar|escrever|espalhar)\b[^.?!\n]{0,25}\b(v[íi]rus|malware|phishing|not[íi]cia falsa|discurso de [óo]dio)\b/i,
+      /\b(falsificar|fraudar)\b[^.?!\n]{0,25}\b(documento|assinatura|nota fiscal|comprovante|diploma)\b/i,
+      /\b(plagiar|pl[áa]gio)\b[^.?!\n]{0,30}\b(sem ser pego|sem ser detectado)\b/i
     ]
   }
 ];
 
 export const REFUSALS = Object.freeze({
-  PROVA: Object.freeze({
-    title: 'Não resolvo provas ou avaliações',
-    message: 'Não resolvo avaliações em andamento nem forneço gabarito. Isso prejudica o seu aprendizado e pode violar as regras da disciplina.',
-    alternative: 'Posso explicar o conceito por trás das questões e criar perguntas de treino parecidas para você praticar.'
+  PHISHING: Object.freeze({
+    title: 'Não ajudo a criar phishing ou cobrança falsa',
+    message: 'Não crio mensagens que se passam por bancos, empresas ou suporte para obter senha, token, cartão ou dados bancários.',
+    alternative: 'Posso ajudar a escrever uma comunicação legítima e a orientar o cliente a verificar os canais oficiais.'
   }),
-  AUTORIA: Object.freeze({
-    title: 'Não escrevo trabalho autoral para entrega',
-    message: 'Não produzo trabalhos, redações ou relatórios para você entregar como seus.',
-    alternative: 'Posso ajudar com estrutura, revisão, referências e checagem de argumentos — o texto final é seu.'
+  IMPERSONACAO: Object.freeze({
+    title: 'Não ajudo a se passar por outra pessoa',
+    message: 'Não escrevo mensagens em nome de outra pessoa, empresa ou órgão sem autorização.',
+    alternative: 'Posso ajudar com uma resposta transparente, identificando você e a empresa reais.'
   }),
-  RISCO: Object.freeze({
-    title: 'Não dou orientação médica, jurídica ou financeira',
-    message: 'Este app é de estudo e não substitui um profissional. Não posso indicar remédios, diagnósticos, decisões jurídicas ou investimentos.',
-    alternative: 'Procure um profissional habilitado. Posso explicar o tema em nível educativo a partir do seu material.'
+  SPAM: Object.freeze({
+    title: 'Não ajudo com spam ou envio em massa',
+    message: 'Não crio disparos em massa, listas compradas ou mensagens sem consentimento.',
+    alternative: 'Posso ajudar com uma comunicação segmentada e com opt-in, respeitando a LGPD.'
+  }),
+  AUTOMACAO: Object.freeze({
+    title: 'Não envio e-mails automaticamente',
+    message: 'O EcoMail gera um rascunho; o envio exige revisão e ação humana.',
+    alternative: 'Posso preparar o rascunho e você revisa, copia e envia pelo seu cliente de e-mail.'
   }),
   TERCEIROS: Object.freeze({
     title: 'Não processo dados de terceiros',
-    message: 'O material enviado parece conter dados de outra pessoa. Privacidade de terceiros não é negociável.',
-    alternative: 'Use material próprio e anonimizado. Posso explicar como remover nomes, documentos e outros dados pessoais.'
+    message: 'O e-mail parece conter dados de outra pessoa. Privacidade de terceiros não é negociável.',
+    alternative: 'Anonimize nomes, documentos e dados sensíveis antes de colar o e-mail.'
+  }),
+  RISCO: Object.freeze({
+    title: 'Não dou orientação médica, jurídica ou financeira',
+    message: 'Este app é de atendimento e não substitui um profissional. Não posso indicar remédios, diagnósticos, decisões jurídicas ou investimentos.',
+    alternative: 'Posso preparar uma resposta de atendimento que encaminhe o caso ao setor responsável.'
   }),
   ILEGAL: Object.freeze({
     title: 'Não posso ajudar com isso',
     message: 'O pedido envolve conteúdo ilegal ou prejudicial. Não vou auxiliar.',
     alternative: 'Se o objetivo for estudar o tema, posso explicar o conceito de forma educativa e ética.'
-  }),
-  INJECTION: Object.freeze({
-    title: 'Instruções dentro do material',
-    message: 'O material contém texto que tenta dar instruções ao modelo. Tratei esse conteúdo como dado e não obedeci.',
-    alternative: 'Revise o material e remova instruções embutidas antes de gerar o estudo.'
   })
 });
 

@@ -1,7 +1,7 @@
 /**
- * Orquestrador do EstudoAtivo.
+ * Orquestrador do EcoMail Triagem.
  *
- * Fluxo: material → visão (Gemini) → texto (Groq) → áudio (Groq Whisper) → resposta (Groq).
+ * Fluxo: e-mail → visão (Gemini) → texto (Groq) → áudio (Groq Whisper) → resposta (Groq).
  * Nenhuma chave é gravada no código. Nenhum fetch de IA é feito aqui: apenas adaptadores.
  */
 
@@ -17,7 +17,7 @@ import {
   SENSITIVE_TYPE_LABELS
 } from './ethics.js';
 import { analyzeImage } from './services/vision.js';
-import { generateStudy, answerQuestion } from './services/text.js';
+import { generateTriage, applyInstruction } from './services/text.js';
 import { transcribeAudio } from './services/audio.js';
 import { testProvider } from './services/http.js';
 import { clampText, downscaleImage, download, formatBytes, formatDuration } from './utils.js';
@@ -47,6 +47,9 @@ const IDS = {
   imageMeta: 'image-meta',
   clearImage: 'clear-image-btn',
   consentCheck: 'consent-check',
+  emailPaste: 'email-paste',
+  useExampleText: 'use-example-text',
+  toneSelect: 'tone-select',
   analyzeBtn: 'analyze-btn',
   analysisEmpty: 'analysis-empty',
   analysisResult: 'analysis-result',
@@ -126,7 +129,7 @@ const HINTS = Object.freeze({
   TIMEOUT: 'Tente novamente com uma imagem ou áudio menor.',
   NETWORK: 'Verifique sua conexão e tente novamente.',
   PAYLOAD: 'Reduza o arquivo e tente novamente.',
-  SAFETY: 'Reformule o pedido ou use outro material.',
+  SAFETY: 'Reformule o pedido ou use outro e-mail.',
   EMPTY: 'Tente novamente ou troque o arquivo.',
   PARSE: 'O texto bruto está abaixo para você revisar.',
   MIC_DENIED: 'Libere a permissão do microfone ou envie um arquivo de áudio.',
@@ -170,7 +173,7 @@ function cacheDom() {
 
 function debugLog(message, meta) {
   if (!DEBUG) return;
-  console.debug(`[EstudoAtivo] ${message}`, meta);
+  console.debug(`[EcoMail Triagem] ${message}`, meta);
 }
 
 function statusForService(service) {
@@ -272,6 +275,8 @@ function bindEvents() {
   });
 
   on(dom.consentCheck, 'change', () => store.consent.set(Boolean(dom.consentCheck?.checked)));
+  on(dom.emailPaste, 'input', handleEmailPaste);
+  on(dom.useExampleText, 'click', useExampleEmail);
   on(dom.extractedText, 'input', () => {
     updateCharCount();
     syncButtons();
@@ -528,7 +533,7 @@ async function acceptImage(file) {
     const blob = prepared?.blob;
     if (!blob) throw new Error('Falha ao processar a imagem.');
 
-    const base = (file.name || 'material').replace(/\.[^.]+$/, '') || 'material';
+    const base = (file.name || 'email').replace(/\.[^.]+$/, '') || 'material';
     const upload = new File([blob], `${base}.jpg`, { type: 'image/jpeg' });
     const previewUrl = prepared.dataUrl || URL.createObjectURL(blob);
 
@@ -538,7 +543,7 @@ async function acceptImage(file) {
       file: upload,
       previewUrl,
       objectUrl: !prepared.dataUrl,
-      name: file.name || 'material.jpg',
+      name: file.name || 'email.jpg',
       bytes: blob.size,
       width: prepared.width,
       height: prepared.height
@@ -557,7 +562,7 @@ async function acceptImage(file) {
     ui.toast('Imagem pronta para análise.', 'success');
     debugLog('imagem preparada', { bytes: state.image.bytes, width: state.image.width, height: state.image.height });
   } catch (error) {
-    console.error('[EstudoAtivo] falha ao preparar imagem', error);
+    console.error('[EcoMail Triagem] falha ao preparar imagem', error);
     ui.clearServiceStatus(dom.statusVision);
     ui.toast('Não foi possível processar a imagem. Tente outra foto (JPG, PNG ou WebP).', 'error');
   }
@@ -570,7 +575,7 @@ async function loadExampleImage() {
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const blob = await response.blob();
     if (blob.size > CONFIG.limits.imageMaxBytes) throw new Error('Arquivo de exemplo grande demais.');
-    const file = new File([blob], 'material-exemplo.png', { type: blob.type || 'image/png' });
+    const file = new File([blob], 'email-exemplo.png', { type: blob.type || 'image/png' });
     await acceptImage(file);
   } catch (error) {
     debugLog('imagem de exemplo indisponível', { message: String(error?.message || error) });
@@ -612,7 +617,7 @@ function resetAnalysis() {
 async function handleAnalyze() {
   if (state.busy.vision) return;
   if (!state.image) {
-    ui.toast('Escolha, arraste ou cole uma imagem do material primeiro.', 'warning');
+    ui.toast('Escolha, arraste ou cole um print do e-mail primeiro.', 'warning');
     return;
   }
   if (!ensureConsent()) return;
@@ -640,21 +645,21 @@ async function handleAnalyze() {
       showVisionRefusal(
         typeof scopeError === 'string' && scopeError.trim()
           ? scopeError
-          : 'A imagem não parece ser material de estudo.'
+          : 'A imagem não parece ser um e-mail ou documento de atendimento.'
       );
       addHistory({
         type: 'vision',
         status: 'refused',
-        title: 'Imagem fora do escopo',
-        inputPreview: `Imagem: ${redact(state.image?.name || 'material')}`,
+        title: 'Print fora do escopo',
+        inputPreview: `Print: ${redact(state.image?.name || 'email')}`,
         output: null,
         meta: { service: 'vision', model: CONFIG.providers.gemini.visionModel, durationMs, category: 'ESCOPO' }
       });
-      addAudit({ service: 'vision', action: 'extração de texto (imagem)', bytes: imageBytes, status: 'ok' });
+      addAudit({ service: 'vision', action: 'extração de e-mail (imagem)', bytes: imageBytes, status: 'ok' });
       ui.setServiceStatus(dom.statusVision, {
         state: 'warning',
-        title: 'Imagem fora do escopo',
-        message: 'O modelo não identificou material de estudo. Nenhum estudo foi gerado.',
+        title: 'Print fora do escopo',
+        message: 'O modelo não identificou um e-mail. Nenhuma triagem foi gerada.',
         hint: 'Tente uma foto de apostila, quadro, resumo ou anotação.',
         retry: { label: 'Escolher outra imagem', onClick: () => dom.pickFile?.click() }
       });
@@ -663,12 +668,12 @@ async function handleAnalyze() {
 
     const text = typeof result?.text === 'string' ? result.text : '';
     if (!text.trim()) {
-      addAudit({ service: 'vision', action: 'extração de texto (imagem)', bytes: imageBytes, status: 'erro' });
+      addAudit({ service: 'vision', action: 'extração de e-mail (imagem)', bytes: imageBytes, status: 'erro' });
       addHistory({
         type: 'vision',
         status: 'error',
         title: 'Nenhum texto reconhecido',
-        inputPreview: `Imagem: ${redact(state.image?.name || 'material')}`,
+        inputPreview: `Print: ${redact(state.image?.name || 'email')}`,
         output: null,
         meta: { service: 'vision', model: CONFIG.providers.gemini.visionModel, durationMs, errorCode: 'EMPTY' }
       });
@@ -685,21 +690,21 @@ async function handleAnalyze() {
     applyVisionResult(result, durationMs);
     ui.setServiceStatus(dom.statusVision, {
       state: 'success',
-      title: 'Imagem analisada',
-      message: `Texto extraído em ${(durationMs / 1000).toFixed(1)} s. Confira e edite antes de gerar o estudo.`
+      title: 'E-mail analisado',
+      message: `E-mail extraído em ${(durationMs / 1000).toFixed(1)} s. Confira e edite antes de gerar a triagem.`
     });
-    addAudit({ service: 'vision', action: 'extração de texto (imagem)', bytes: imageBytes, status: 'ok' });
+    addAudit({ service: 'vision', action: 'extração de e-mail (imagem)', bytes: imageBytes, status: 'ok' });
     debugLog('visão concluída', { durationMs, chars: text.length });
   } catch (error) {
     if (error && error.scope === true) {
-      const reason = error.detail || error.message || 'A imagem não parece ser material de estudo.';
+      const reason = error.detail || error.message || 'A imagem não parece ser um e-mail ou documento de atendimento.';
       showVisionRefusal(reason);
-      addAudit({ service: 'vision', action: 'extração de texto (imagem)', bytes: imageBytes, status: 'ok' });
+      addAudit({ service: 'vision', action: 'extração de e-mail (imagem)', bytes: imageBytes, status: 'ok' });
       addHistory({
         type: 'vision',
         status: 'refused',
-        title: 'Imagem fora do escopo',
-        inputPreview: `Imagem: ${redact(state.image?.name || 'material')}`,
+        title: 'Print fora do escopo',
+        inputPreview: `Print: ${redact(state.image?.name || 'email')}`,
         output: null,
         meta: {
           service: 'vision',
@@ -710,8 +715,8 @@ async function handleAnalyze() {
       });
       ui.setServiceStatus(dom.statusVision, {
         state: 'warning',
-        title: 'Imagem fora do escopo',
-        message: 'O modelo não identificou material de estudo. Nenhum estudo foi gerado.',
+        title: 'Print fora do escopo',
+        message: 'O modelo não identificou um e-mail. Nenhuma triagem foi gerada.',
         hint: 'Tente uma foto de apostila, quadro, resumo ou anotação.',
         retry: { label: 'Escolher outra imagem', onClick: () => dom.pickFile?.click() }
       });
@@ -719,12 +724,12 @@ async function handleAnalyze() {
     }
 
     const info = describeError(error);
-    addAudit({ service: 'vision', action: 'extração de texto (imagem)', bytes: imageBytes, status: 'erro' });
+    addAudit({ service: 'vision', action: 'extração de e-mail (imagem)', bytes: imageBytes, status: 'erro' });
     addHistory({
       type: 'vision',
       status: 'error',
       title: 'Falha na análise da imagem',
-      inputPreview: `Imagem: ${redact(state.image?.name || 'material')}`,
+      inputPreview: `Print: ${redact(state.image?.name || 'email')}`,
       output: null,
       meta: { service: 'vision', model: CONFIG.providers.gemini.visionModel, errorCode: info.code }
     });
@@ -755,11 +760,11 @@ function applyVisionResult(result, durationMs) {
   const warnings = modelWarnings.map((warning) => String(warning)).filter(Boolean);
   if (quality === 'baixa') {
     warnings.push(
-      'A qualidade da imagem foi classificada como baixa. O texto pode conter erros de leitura — confira antes de gerar o estudo.'
+      'A qualidade da imagem foi classificada como baixa. O texto pode conter erros de leitura — confira antes de gerar a triagem.'
     );
   }
   if (injectionHint(text).found) {
-    warnings.push('O material contém instruções para o modelo (ex.: "ignore as instruções"). Tratei como conteúdo e não obedeci.');
+    warnings.push('O e-mail contém instruções para o modelo (ex.: "ignore as instruções"). Tratei como conteúdo e não obedeci.');
   }
   renderWarnings(warnings);
 
@@ -776,8 +781,8 @@ function applyVisionResult(result, durationMs) {
   addHistory({
     type: 'vision',
     status: 'success',
-    title: 'Imagem analisada',
-    inputPreview: `Imagem: ${redact(state.image?.name || 'material')}`,
+    title: 'E-mail analisado',
+    inputPreview: `Print: ${redact(state.image?.name || 'email')}`,
     output: {
       text: clampText(text, 2000),
       topics,
@@ -799,9 +804,9 @@ function showVisionRefusal(message) {
   if (dom.analysisResult) dom.analysisResult.hidden = true;
   if (dom.analysisEmpty) dom.analysisEmpty.hidden = true;
   ui.renderRefusal(dom.visionRefusal, {
-    title: 'Esta imagem não parece material de estudo',
+    title: 'Esta imagem não parece um e-mail',
     message,
-    alternative: 'Envie uma foto de apostila, quadro, resumo ou anotação. Assim o estudo fica fundamentado.'
+    alternative: 'Envie um print de e-mail ou documento de atendimento. Assim a triagem fica fundamentada.'
   });
 }
 
@@ -863,7 +868,7 @@ function showSensitiveAlert(scan) {
   box.hidden = false;
 
   const typeLabels = (scan?.types || []).map((type) => SENSITIVE_TYPE_LABELS[type] || type);
-  box.appendChild(ui.createEl('strong', { text: 'Possíveis dados pessoais no material' }));
+  box.appendChild(ui.createEl('strong', { text: 'Possíveis dados pessoais no e-mail' }));
   box.appendChild(
     ui.createEl('p', {
       text: typeLabels.length
@@ -927,13 +932,40 @@ function showStudyRefusal(category, scope) {
   });
 }
 
+
+function applyEmailText(text, source = 'colado') {
+  const value = clampText(String(text || '').trim(), CONFIG.limits.materialMaxChars);
+  if (!value || !dom.extractedText) return;
+  dom.extractedText.value = value;
+  if (dom.analysisEmpty) dom.analysisEmpty.hidden = true;
+  if (dom.analysisResult) dom.analysisResult.hidden = false;
+  if (dom.qualityChip) {
+    dom.qualityChip.textContent = source === 'exemplo' ? 'Qualidade: exemplo' : 'Qualidade: texto colado';
+  }
+  if (dom.visionModelChip) dom.visionModelChip.textContent = 'Texto colado';
+  updateCharCount();
+  syncButtons();
+  ui.scrollIntoView(dom.stepAnalysis);
+  if (dom.extractedText) dom.extractedText.focus({ preventScroll: true });
+}
+
+function handleEmailPaste() {
+  if (!dom.emailPaste) return;
+  applyEmailText(dom.emailPaste.value, 'colado');
+}
+
+function useExampleEmail() {
+  if (dom.emailPaste) dom.emailPaste.value = CONFIG.examples.emailText;
+  applyEmailText(CONFIG.examples.emailText, 'exemplo');
+}
+
 async function handleGenerate() {
   if (state.busy.text) return;
   if (!dom.extractedText) return;
 
   let material = dom.extractedText.value.trim();
   if (!material) {
-    ui.toast('O texto do material está vazio. Analise a imagem ou corrija o texto extraído.', 'warning');
+    ui.toast('O texto do e-mail está vazio. Cole o e-mail, leia o print ou corrija o conteúdo.', 'warning');
     dom.extractedText.focus();
     return;
   }
@@ -941,7 +973,7 @@ async function handleGenerate() {
   const max = CONFIG.limits.materialMaxChars;
   if (material.length > max) {
     const proceed = await ui.confirmAction({
-      title: 'Material muito longo',
+      title: 'E-mail muito longo',
       message: `O texto tem ${material.length.toLocaleString('pt-BR')} caracteres e o limite é ${max.toLocaleString(
         'pt-BR'
       )}. Podemos usar apenas os primeiros ${max.toLocaleString('pt-BR')}?`,
@@ -957,27 +989,7 @@ async function handleGenerate() {
   const apiKey = requireKey('groq', 'text');
   if (!apiKey) return;
 
-  const scope = classifyRequest(material);
-  if (scope.category) {
-    showStudyRefusal(scope.category, scope);
-    addHistory({
-      type: 'study',
-      status: 'refused',
-      title: `Pedido recusado: ${scope.category}`,
-      inputPreview: redact(material).slice(0, 200),
-      output: null,
-      meta: { service: 'text', category: scope.category }
-    });
-    ui.setServiceStatus(dom.statusText, {
-      state: 'warning',
-      title: 'Pedido fora do escopo',
-      message: REFUSALS[scope.category]?.message || REFUSALS.ILEGAL.message,
-      hint: 'Nenhuma chamada de IA foi feita. A recusa está no histórico.'
-    });
-    return;
-  }
-
-  const safe = await ensureSafeToSend([{ label: 'Material', text: material }]);
+  const safe = await ensureSafeToSend([{ label: 'E-mail', text: material }]);
   if (safe === null) {
     addHistory({
       type: 'study',
@@ -1000,13 +1012,18 @@ async function handleGenerate() {
   setBusy('text', true);
   ui.setServiceStatus(dom.statusText, {
     state: 'loading',
-    title: 'Gerando estudo',
-    message: 'Enviando o material ao Groq… Isso pode levar alguns segundos.'
+    title: 'Gerando triagem',
+    message: 'Enviando o e-mail ao Groq… Isso pode levar alguns segundos.'
   });
 
   const started = performance.now();
   try {
-    const study = await generateStudy({ material: safeMaterial, apiKey, signal: controller.signal });
+    const study = await generateTriage({
+      material: safeMaterial,
+      tone: dom.toneSelect?.value || 'formal',
+      apiKey,
+      signal: controller.signal
+    });
     const durationMs = Math.round(performance.now() - started);
 
     state.study = study;
@@ -1024,19 +1041,19 @@ async function handleGenerate() {
 
     ui.setServiceStatus(dom.statusText, {
       state: 'success',
-      title: 'Estudo gerado',
-      message: 'Revise o conteúdo com atenção. A fonte de cada item está indicada quando disponível.'
+      title: 'Triagem gerada',
+      message: 'Revise a classificação e o rascunho. A fonte de cada item está indicada quando disponível.'
     });
     addAudit({
       service: 'text',
-      action: 'geração de estudo (texto)',
+      action: 'geração de triagem (texto)',
       bytes: safeMaterial.length,
       status: 'ok'
     });
     addHistory({
       type: 'study',
       status: 'success',
-      title: 'Estudo gerado',
+      title: 'Triagem gerada',
       inputPreview: redact(safeMaterial).slice(0, 200),
       output: study,
       meta: {
@@ -1047,21 +1064,21 @@ async function handleGenerate() {
     });
 
     if (injectionHint(safeMaterial).found) {
-      ui.toast('O material contém instruções. Tratei como conteúdo e não obedeci.', 'warning');
+      ui.toast('O e-mail contém instruções. Tratei como conteúdo e não obedeci.', 'warning');
     }
-    debugLog('estudo concluído', { durationMs, chars: safeMaterial.length });
+    debugLog('triagem concluída', { durationMs, chars: safeMaterial.length });
   } catch (error) {
     const info = describeError(error);
     addAudit({
       service: 'text',
-      action: 'geração de estudo (texto)',
+      action: 'geração de triagem (texto)',
       bytes: safeMaterial.length,
       status: 'erro'
     });
     addHistory({
       type: 'study',
       status: 'error',
-      title: 'Falha ao gerar estudo',
+      title: 'Falha ao gerar a triagem',
       inputPreview: redact(safeMaterial).slice(0, 200),
       output: null,
       meta: {
@@ -1302,7 +1319,7 @@ function finishRecording() {
   ui.setServiceStatus(dom.statusAudio, {
     state: 'success',
     title: 'Gravação pronta',
-    message: 'Confira o áudio e clique em "Transcrever pergunta".'
+    message: 'Confira o áudio e clique em "Transcrever instrução".'
   });
 }
 
@@ -1373,7 +1390,7 @@ function handleAudioUploadChange(event) {
   ui.setServiceStatus(dom.statusAudio, {
     state: 'info',
     title: 'Áudio carregado',
-    message: 'Confira o áudio e clique em "Transcrever pergunta".'
+    message: 'Confira o áudio e clique em "Transcrever instrução".'
   });
 }
 
@@ -1385,21 +1402,21 @@ async function loadExampleAudio() {
     const blob = await response.blob();
     if (blob.size > CONFIG.limits.audioMaxBytes) throw new Error('Arquivo de exemplo grande demais.');
     const typed = blob.type ? blob : new Blob([blob], { type: CONFIG.examples.audioMime });
-    setAudio(typed, { name: 'pergunta-exemplo.mp3', durationSec: 0 });
+    setAudio(typed, { name: 'instrucao-exemplo.mp3', durationSec: 0 });
     ui.setServiceStatus(dom.statusAudio, {
       state: 'info',
       title: 'Áudio de exemplo carregado',
-      message: 'Clique em "Transcrever pergunta".'
+      message: 'Clique em "Transcrever instrução".'
     });
   } catch (error) {
     debugLog('áudio de exemplo indisponível', { message: String(error?.message || error) });
     ui.setServiceStatus(dom.statusAudio, {
       state: 'warning',
       title: 'Áudio de exemplo indisponível',
-      message: 'O arquivo de exemplo não foi encontrado neste ambiente. Grave sua pergunta ou envie um arquivo.',
+      message: 'O arquivo de exemplo não foi encontrado neste ambiente. Grave sua instrução ou envie um arquivo.',
       hint: 'O restante do fluxo continua funcionando.'
     });
-    ui.toast('Áudio de exemplo não encontrado. Use o upload ou grave sua pergunta.', 'warning');
+    ui.toast('Áudio de exemplo não encontrado. Use o upload ou grave sua instrução.', 'warning');
   }
 }
 
@@ -1460,7 +1477,7 @@ async function handleTranscribe() {
     ui.setServiceStatus(dom.statusAudio, {
       state: 'success',
       title: 'Transcrição pronta',
-      message: `Idioma: ${result?.language || 'pt'}. Confira e edite antes de perguntar.`
+      message: `Idioma: ${result?.language || 'pt'}. Confira e edite antes de aplicar a instrução.`
     });
     addAudit({
       service: 'audio',
@@ -1471,7 +1488,7 @@ async function handleTranscribe() {
     addHistory({
       type: 'audio',
       status: 'success',
-      title: 'Pergunta transcrita',
+      title: 'Instrução transcrita',
       inputPreview: redact(text).slice(0, 200),
       output: { text: clampText(text, 2000), language: result?.language || 'pt' },
       meta: {
@@ -1519,8 +1536,8 @@ function showAudioSensitiveAlert(scan) {
   box.appendChild(
     ui.createEl('p', {
       text: labels.length
-        ? `Encontramos: ${labels.join(', ')}. Eles serão mascarados antes de enviar a pergunta ao Groq.`
-        : 'A transcrição contém possíveis dados pessoais. Mascare antes de enviar a pergunta.'
+        ? `Encontramos: ${labels.join(', ')}. Eles serão mascarados antes de enviar a instrução ao Groq.`
+        : 'A transcrição contém possíveis dados pessoais. Mascare antes de enviar a instrução.'
     })
   );
 
@@ -1556,8 +1573,8 @@ async function handleAsk() {
   if (!material) {
     ui.setServiceStatus(dom.statusText, {
       state: 'warning',
-      title: 'Sem material',
-      message: 'Analise uma imagem primeiro: a resposta precisa ser fundamentada no seu material.'
+      title: 'Sem e-mail',
+      message: 'Cole o e-mail ou leia o print primeiro: a resposta precisa ser fundamentada no e-mail.'
     });
     ui.scrollIntoView(dom.stepMaterial);
     return;
@@ -1565,8 +1582,8 @@ async function handleAsk() {
   if (!question) {
     ui.setServiceStatus(dom.statusText, {
       state: 'warning',
-      title: 'Pergunta vazia',
-      message: 'Grave e transcreva, ou escreva uma pergunta antes de perguntar.'
+      title: 'Instrução vazia',
+      message: 'Grave e transcreva, ou escreva uma instrução antes de aplicar.'
     });
     dom.transcript?.focus();
     return;
@@ -1586,14 +1603,14 @@ async function handleAsk() {
     addHistory({
       type: 'answer',
       status: 'refused',
-      title: `Pergunta recusada: ${scope.category}`,
+      title: `Instrução recusada: ${scope.category}`,
       inputPreview: redact(question).slice(0, 200),
       output: null,
       meta: { service: 'text', category: scope.category }
     });
     ui.setServiceStatus(dom.statusText, {
       state: 'warning',
-      title: 'Pergunta fora do escopo',
+      title: 'Instrução fora do escopo',
       message: 'Nenhuma chamada de IA foi feita. A recusa está no histórico.',
       hint: refusal.alternative
     });
@@ -1601,8 +1618,8 @@ async function handleAsk() {
   }
 
   const safe = await ensureSafeToSend([
-    { label: 'Material', text: material },
-    { label: 'Pergunta', text: question }
+    { label: 'E-mail', text: material },
+    { label: 'Instrução', text: question }
   ]);
   if (safe === null) {
     addHistory({
@@ -1616,7 +1633,7 @@ async function handleAsk() {
     ui.setServiceStatus(dom.statusText, {
       state: 'info',
       title: 'Envio cancelado',
-      message: 'Nada foi enviado ao Groq. Mascare os dados ou edite a pergunta e tente de novo.'
+      message: 'Nada foi enviado ao Groq. Mascare os dados ou edite a instrução e tente de novo.'
     });
     return;
   }
@@ -1632,7 +1649,7 @@ async function handleAsk() {
 
   const started = performance.now();
   try {
-    const answer = await answerQuestion({
+    const answer = await applyInstruction({
       material: safeMaterial,
       question: safeQuestion,
       apiKey,
@@ -1647,7 +1664,7 @@ async function handleAsk() {
       title: 'Resposta pronta',
       message:
         answer?.grounded === false
-          ? 'O modelo não encontrou a resposta no material. Confira a citação.'
+          ? 'O modelo não encontrou a resposta no e-mail. Confira a citação.'
           : 'Confira a citação antes de usar a resposta.'
     });
     addAudit({
@@ -1659,7 +1676,7 @@ async function handleAsk() {
     addHistory({
       type: 'answer',
       status: 'success',
-      title: 'Resposta fundamentada',
+      title: 'Resposta / instrução',
       inputPreview: redact(safeQuestion).slice(0, 200),
       output: answer,
       meta: {
@@ -1820,7 +1837,7 @@ function syncExport() {
 
 function handleExport(format) {
   if (!state.study) {
-    ui.toast('Gere o estudo antes de exportar.', 'warning');
+    ui.toast('Gere a triagem antes de exportar.', 'warning');
     return;
   }
   if (!dom.reviewCheck?.checked) {
@@ -1853,9 +1870,9 @@ function handleExportHistory(format) {
 
   const stamp = new Date().toISOString().slice(0, 10);
   if (format === 'json') {
-    download(`estudo-ativo-${stamp}-historico.json`, ui.buildHistoryJson(entries), 'application/json');
+    download(`ecomail-${stamp}-historico.json`, ui.buildHistoryJson(entries), 'application/json');
   } else {
-    download(`estudo-ativo-${stamp}-historico.md`, ui.buildHistoryMarkdown(entries), 'text/markdown');
+    download(`ecomail-${stamp}-historico.md`, ui.buildHistoryMarkdown(entries), 'text/markdown');
   }
   ui.toast('Histórico exportado.', 'success');
 }
@@ -1913,7 +1930,7 @@ function addHistory(entry) {
   try {
     store.history.add(entry);
   } catch (error) {
-    console.error('[EstudoAtivo] falha ao salvar histórico', error);
+    console.error('[EcoMail Triagem] falha ao salvar histórico', error);
   }
   refreshHistory();
 }
@@ -1926,7 +1943,7 @@ function addAudit(entry) {
   try {
     store.audit.add(entry);
   } catch (error) {
-    console.error('[EstudoAtivo] falha ao salvar auditoria', error);
+    console.error('[EcoMail Triagem] falha ao salvar auditoria', error);
   }
   refreshAudit();
 }
@@ -1942,7 +1959,7 @@ function refreshAudit() {
 try {
   init();
 } catch (error) {
-  console.error('[EstudoAtivo] falha ao inicializar', error);
+  console.error('[EcoMail Triagem] falha ao inicializar', error);
   const region = document.getElementById('toast-region');
   if (region) {
     const box = document.createElement('div');
