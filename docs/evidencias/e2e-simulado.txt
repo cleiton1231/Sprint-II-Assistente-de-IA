@@ -1,0 +1,11 @@
+# Teste de interface com APIs SIMULADAS (não são resultados reais de IA)
+> Executado em 2026-12-04 com Playwright/Chromium headless.
+
+Capturas em /home/cleitinho/Documentos/Projeto Padrão/assets/screenshots
+Texto final visível (13937 caracteres).
+
+
+# Testes de erro e persistência (APIs simuladas)
+
+OK: testes de erro e persistência passaram.
+Evidências em /home/cleitinho/Documentos/Projeto Padrão/docs/evidencias
