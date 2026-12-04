@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.groq.com https://generativelanguage.googleapis.com; img-src 'self' data: blob:; media-src 'self' blob: data:; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'self'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="EstudoAtivo — transforme a foto do seu material em resumo, flashcards, quiz e respostas por voz, com a fonte à vista e limites explícitos.">
+<link rel="icon" href="data:,">
+<title>EstudoAtivo — da foto ao estudo verificável</title>
+<link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+<a class="skip-link" href="#main">Pular para o conteúdo principal</a>
+
+<div class="ai-banner" id="ai-disclaimer" role="note">
+  <strong>Aviso de IA:</strong> conteúdo gerado por IA pode conter erros. Verifique antes de usar. Nunca use para decisões médicas, jurídicas ou financeiras.
+</div>
+
+<header class="site-header">
+  <div class="header-inner">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true">EA</span>
+      <span class="brand-text">
+        <span class="brand-name">EstudoAtivo</span>
+        <span class="brand-tagline">da foto ao estudo verificável</span>
+      </span>
+    </div>
+    <nav class="header-nav" aria-label="Navegação principal">
+      <span class="key-badge key-badge--missing" id="badge-groq">Groq: sem chave</span>
+      <span class="key-badge key-badge--missing" id="badge-gemini">Gemini: sem chave</span>
+      <button type="button" class="btn btn-ghost" id="open-howto-btn">Como funciona</button>
+      <button type="button" class="btn btn-ghost" id="open-transparency-btn">Transparência</button>
+      <button type="button" class="btn btn-primary" id="open-settings-btn">Configurações</button>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <h1 class="visually-hidden">EstudoAtivo — transforme fotos do seu material em estudo ativo verificável</h1>
+
+  <div class="service-status" aria-label="Status dos serviços de IA">
+    <div class="service-status__item" id="status-vision" aria-live="polite"></div>
+    <div class="service-status__item" id="status-text" aria-live="polite"></div>
+    <div class="service-status__item" id="status-audio" aria-live="polite"></div>
+  </div>
+
+  <div class="layout">
+    <div class="workspace">
+
+      <section class="card step" id="step-material" aria-labelledby="step-material-title">
+        <div class="step-head">
+          <span class="step-number" aria-hidden="true">1</span>
+          <div>
+            <h2 id="step-material-title">Foto do material</h2>
+            <p class="step-subtitle">Envie, fotografe, arraste ou cole uma imagem da sua apostila, quadro ou anotação.</p>
+          </div>
+        </div>
+
+        <div class="dropzone" id="dropzone">
+          <p class="dropzone__title">Arraste a imagem aqui</p>
+          <p class="dropzone__hint" id="dropzone-hint">JPG, PNG ou WebP, até 10 MB. A imagem é reduzida para 1600 px e reencodada em JPEG (remove EXIF) antes de ir ao Gemini.</p>
+          <div class="dropzone__actions">
+            <button type="button" class="btn btn-primary" id="pick-file-btn">Escolher arquivo</button>
+            <button type="button" class="btn" id="camera-btn">Usar câmera</button>
+            <button type="button" class="btn btn-ghost" id="use-example-image">Usar imagem de exemplo</button>
+          </div>
+          <input class="visually-hidden" type="file" id="file-input" accept="image/jpeg,image/png,image/webp" aria-label="Selecionar imagem do material">
+          <input class="visually-hidden" type="file" id="camera-input" accept="image/*" capture="environment" aria-label="Tirar foto do material">
+        </div>
+
+        <div class="preview" id="image-preview-wrap" hidden>
+          <img id="image-preview" class="preview__img" alt="Prévia da imagem do material selecionado">
+          <div class="preview__info">
+            <p id="image-meta" class="muted small"></p>
+            <button type="button" class="btn btn-ghost btn-small" id="clear-image-btn">Remover imagem</button>
+          </div>
+        </div>
+
+        <label class="check" for="consent-check">
+          <input type="checkbox" id="consent-check">
+          <span>
+            Confirmo que tenho direito de usar este material e que ele não contém dados pessoais de terceiros.
+            Entendo que a imagem será enviada ao Google Gemini e o texto ao Groq (veja o painel de transparência).
+          </span>
+        </label>
+
+        <div class="actions-row">
+          <button type="button" class="btn btn-primary btn-large" id="analyze-btn" disabled>Analisar imagem</button>
+          <span class="muted small">Serviço 1 • Visão</span>
+        </div>
+      </section>
+
+      <section class="card step" id="step-analysis" aria-labelledby="step-analysis-title">
+        <div class="step-head">
+          <span class="step-number" aria-hidden="true">2</span>
+          <div>
+            <h2 id="step-analysis-title">Leitura da imagem</h2>
+            <p class="step-subtitle">O texto extraído é editável: corrija erros de leitura antes de gerar o estudo.</p>
+          </div>
+        </div>
+
+        <p class="muted" id="analysis-empty">Ainda não há análise. Envie uma imagem e clique em “Analisar imagem”. O resultado aparece aqui e pode ser editado.</p>
+        <div id="vision-refusal" hidden></div>
+
+        <div id="analysis-result" hidden>
+          <div class="analysis-meta">
+            <span class="chip" id="quality-chip">Qualidade: —</span>
+            <span class="chip chip--neutral" id="vision-model-chip">Gemini</span>
+            <span class="ai-badge">Gerado por IA • rascunho</span>
+          </div>
+
+          <div id="sensitive-alert" class="alert alert--danger" role="alert" hidden></div>
+          <div id="analysis-warnings" class="notes" hidden></div>
+
+          <label class="field-label" for="extracted-text">Texto extraído (editável)</label>
+          <p class="field-hint" id="extracted-hint">Corrija erros de leitura antes de gerar o estudo. <span id="char-count">0 caracteres</span></p>
+          <textarea id="extracted-text" class="textarea" rows="10" spellcheck="true" aria-describedby="extracted-hint"></textarea>
+
+          <div class="analysis-grid">
+            <section aria-labelledby="analysis-topics-title">
+              <h3 id="analysis-topics-title" class="h3-small">Tópicos identificados</h3>
+              <ul class="tag-list" id="analysis-topics"></ul>
+            </section>
+            <section aria-labelledby="analysis-illegible-title">
+              <h3 id="analysis-illegible-title" class="h3-small">Trechos ilegíveis</h3>
+              <ul class="notes" id="analysis-illegible"></ul>
+            </section>
+          </div>
+
+          <div class="actions-row">
+            <button type="button" class="btn btn-primary btn-large" id="generate-btn" disabled>Gerar estudo</button>
+            <span class="muted small">Serviço 2 • Texto (Groq)</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="card step" id="step-study" aria-labelledby="step-study-title">
+        <div class="step-head">
+          <span class="step-number" aria-hidden="true">3</span>
+          <div>
+            <h2 id="step-study-title">Material de estudo</h2>
+            <p class="step-subtitle">Resumo, flashcards, quiz e glossário fundamentados no texto, com a fonte de cada item.</p>
+          </div>
+        </div>
+
+        <p class="muted" id="study-empty">Depois de analisar a imagem, clique em “Gerar estudo”. Tudo o que aparecer aqui é um rascunho de IA e precisa da sua revisão.</p>
+        <div id="study-refusal" hidden></div>
+
+        <div id="study-result" hidden>
+          <div class="study-toolbar">
+            <span class="ai-badge">Gerado por IA • rascunho</span>
+            <span class="muted small" id="study-meta"></span>
+          </div>
+
+          <div class="tabs" id="study-tabs" role="tablist" aria-label="Seções do estudo">
+            <button type="button" class="tab is-active" role="tab" id="tab-btn-summary" aria-controls="tab-summary" aria-selected="true" data-tab="summary">Resumo</button>
+            <button type="button" class="tab" role="tab" id="tab-btn-flashcards" aria-controls="tab-flashcards" aria-selected="false" tabindex="-1" data-tab="flashcards">Flashcards</button>
+            <button type="button" class="tab" role="tab" id="tab-btn-quiz" aria-controls="tab-quiz" aria-selected="false" tabindex="-1" data-tab="quiz">Quiz</button>
+            <button type="button" class="tab" role="tab" id="tab-btn-glossary" aria-controls="tab-glossary" aria-selected="false" tabindex="-1" data-tab="glossary">Glossário</button>
+            <button type="button" class="tab" role="tab" id="tab-btn-gaps" aria-controls="tab-gaps" aria-selected="false" tabindex="-1" data-tab="gaps">Lacunas</button>
+          </div>
+
+          <div id="tab-summary" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-summary"></div>
+          <div id="tab-flashcards" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-flashcards" hidden></div>
+          <div id="tab-quiz" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-quiz" hidden></div>
+          <div id="tab-glossary" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-glossary" hidden></div>
+          <div id="tab-gaps" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-gaps" hidden></div>
+
+          <div class="review-box">
+            <label class="check" for="review-check">
+              <input type="checkbox" id="review-check">
+              <span>Revisei o conteúdo e entendo que ele é um rascunho gerado por IA, que pode conter erros, omissões ou viés.</span>
+            </label>
+            <div class="actions-row">
+              <button type="button" class="btn" id="export-md" disabled>Exportar Markdown</button>
+              <button type="button" class="btn" id="export-json" disabled>Exportar JSON</button>
+            </div>
+            <p class="muted small">A exportação é liberada só depois da revisão humana.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="card step" id="step-audio" aria-labelledby="step-audio-title">
+        <div class="step-head">
+          <span class="step-number" aria-hidden="true">4</span>
+          <div>
+            <h2 id="step-audio-title">Pergunte por voz</h2>
+            <p class="step-subtitle">Grave ou envie uma pergunta. O áudio é transcrito e respondido com base no material.</p>
+          </div>
+        </div>
+
+        <div class="alert alert--info">
+          <strong>Antes de gravar:</strong> o áudio vai para o Groq (Whisper) para transcrição. Não grave dados de terceiros. O áudio não é salvo no histórico, mas a transcrição sim.
+        </div>
+
+        <div class="audio-controls">
+          <button type="button" class="btn btn-primary" id="record-btn">Gravar pergunta</button>
+          <button type="button" class="btn btn-danger" id="stop-record-btn" hidden>Parar gravação</button>
+          <span class="record-dot" id="record-indicator" hidden aria-hidden="true"></span>
+          <span class="record-timer" id="record-timer">00:00</span>
+          <span class="muted small">limite de 2 minutos</span>
+        </div>
+
+        <div class="actions-row">
+          <button type="button" class="btn btn-ghost" id="audio-upload-btn">Enviar arquivo de áudio</button>
+          <button type="button" class="btn btn-ghost" id="use-example-audio">Usar áudio de exemplo</button>
+          <input class="visually-hidden" type="file" id="audio-upload" accept="audio/*" aria-label="Selecionar arquivo de áudio">
+        </div>
+
+        <div id="audio-preview-wrap" hidden>
+          <audio id="audio-preview" controls preload="metadata"></audio>
+          <div class="actions-row">
+            <span id="audio-meta" class="muted small"></span>
+            <button type="button" class="btn btn-ghost btn-small" id="clear-audio-btn">Remover áudio</button>
+            <button type="button" class="btn btn-primary" id="transcribe-btn" disabled>Transcrever pergunta</button>
+          </div>
+        </div>
+
+        <div id="audio-notes" class="notes" hidden></div>
+        <div id="audio-sensitive-alert" class="alert alert--danger" role="alert" hidden></div>
+
+        <label class="field-label" for="transcript">Transcrição (editável)</label>
+        <p class="field-hint">Confira o que foi entendido antes de perguntar. Corrija erros de sotaque, ruído ou nomes próprios.</p>
+        <textarea id="transcript" class="textarea" rows="4" placeholder="A transcrição aparece aqui depois de enviar o áudio."></textarea>
+
+        <div class="actions-row">
+          <button type="button" class="btn btn-primary btn-large" id="ask-btn">Perguntar</button>
+          <span class="muted small">Serviços 3 + 2 • Áudio e Texto</span>
+        </div>
+
+        <div id="answer-area" class="answer" aria-live="polite">
+          <p class="muted" id="answer-empty">A resposta fundamentada no seu material aparece aqui, com citação.</p>
+        </div>
+      </section>
+
+    </div>
+
+    <aside class="sidebar" aria-label="Histórico e transparência">
+      <section class="card" aria-labelledby="history-title">
+        <div class="card-head">
+          <h2 id="history-title">Histórico</h2>
+        </div>
+        <p class="muted small">Fica só neste navegador (localStorage). Em computador compartilhado, limpe ao terminar.</p>
+        <div class="actions-row actions-row--wrap">
+          <button type="button" class="btn btn-ghost btn-small" id="export-history">Exportar Markdown</button>
+          <button type="button" class="btn btn-ghost btn-small" id="export-history-json">Exportar JSON</button>
+          <button type="button" class="btn btn-ghost btn-small btn-danger-text" id="clear-history">Limpar</button>
+        </div>
+        <p id="history-empty" class="muted">Nenhuma atividade registrada ainda.</p>
+        <ol id="history-list" class="history-list"></ol>
+      </section>
+
+      <section class="card" id="transparency-panel" aria-labelledby="transparency-title" tabindex="-1">
+        <h2 id="transparency-title">Transparência</h2>
+        <p class="muted small">O que sai do seu navegador, para quem e quando. Nunca enviamos conteúdo para um servidor nosso.</p>
+        <ul class="flow-list">
+          <li><strong>Imagem → Google Gemini</strong> — extração de texto. <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Política do Google</a></li>
+          <li><strong>Texto e pergunta → Groq</strong> — geração de estudo e resposta. <a href="https://groq.com/privacy-policy/" target="_blank" rel="noopener noreferrer">Política da Groq</a></li>
+          <li><strong>Áudio → Groq</strong> — transcrição (Whisper). <a href="https://groq.com/privacy-policy/" target="_blank" rel="noopener noreferrer">Política da Groq</a></li>
+        </ul>
+        <h3 class="h3-small">Log de auditoria</h3>
+        <p class="muted small">Serviço, ação, tamanho, hora e status — sem conteúdo.</p>
+        <p id="audit-empty" class="muted">Nenhum envio registrado.</p>
+        <ul id="audit-list" class="audit-list"></ul>
+        <button type="button" class="btn btn-ghost btn-small" id="clear-audit">Limpar log</button>
+      </section>
+    </aside>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <p id="ai-disclaimer-footer" class="footer-disclaimer">Conteúdo gerado por IA pode conter erros. Verifique antes de usar. Não use para decisões médicas, jurídicas ou financeiras.</p>
+  <p class="muted small footer-links">
+    <a href="https://console.groq.com/docs" target="_blank" rel="noopener noreferrer">Documentação Groq</a>
+    <span aria-hidden="true">·</span>
+    <a href="https://ai.google.dev/gemini-api/docs" target="_blank" rel="noopener noreferrer">Documentação Gemini</a>
+    <span aria-hidden="true">·</span>
+    <span id="app-version">EstudoAtivo v1.0.0</span>
+    <span aria-hidden="true">·</span>
+    <span>Projeto acadêmico sem backend</span>
+  </p>
+</footer>
+
+<dialog id="onboarding-modal" class="dialog" aria-labelledby="onboarding-title">
+  <div class="dialog__head">
+    <h2 id="onboarding-title">Bem-vindo ao EstudoAtivo</h2>
+  </div>
+  <div class="dialog__body">
+    <p>Transforme uma foto do seu material em um plano de estudo verificável — resumo, flashcards, quiz e respostas por voz — com a fonte à vista.</p>
+
+    <h3>Três serviços de IA, três tipos de entrada</h3>
+    <ul class="plain-list">
+      <li><strong>Visão (Google Gemini):</strong> lê a foto e extrai o texto.</li>
+      <li><strong>Texto (Groq):</strong> gera o estudo e responde suas perguntas a partir do material.</li>
+      <li><strong>Áudio (Groq Whisper):</strong> transcreve a pergunta que você falar.</li>
+    </ul>
+
+    <h3>Suas chaves, seu controle</h3>
+    <p>Você informa suas próprias chaves de teste em Configurações. Elas ficam apenas nesta aba do navegador (<em>sessionStorage</em>) e somem ao fechar. Não temos servidor.</p>
+
+    <h3>IA com limites explícitos</h3>
+    <p>Todo conteúdo aqui é um <strong>rascunho gerado por IA</strong> e pode conter erros, omissões ou viés. Revise antes de usar. O app não resolve provas, não escreve trabalho autoral e não dá orientação médica, jurídica ou financeira. Dados pessoais são detectados e mascarados antes do envio ao modelo de texto.</p>
+    <p class="muted small">Fluxo de dados: a imagem vai ao Google Gemini; o texto e as perguntas ao Groq; o áudio ao Groq. Nada é armazenado em servidor nosso. O histórico fica neste navegador e pode ser apagado.</p>
+  </div>
+  <div class="dialog__actions">
+    <button type="button" class="btn btn-primary" id="onboarding-ok">Entendi</button>
+  </div>
+</dialog>
+
+<dialog id="settings-modal" class="dialog" aria-labelledby="settings-title">
+  <div class="dialog__head">
+    <h2 id="settings-title">Configurações de chaves</h2>
+    <button type="button" class="dialog-close" id="close-settings" aria-label="Fechar configurações">×</button>
+  </div>
+  <div class="dialog__body">
+    <div class="alert alert--warning">
+      Use chaves de teste, com limite de gasto. Elas ficam apenas neste navegador e não são enviadas a nenhum servidor nosso. Não use chaves de produção.
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="key-groq">Chave da Groq (texto e áudio)</label>
+      <div class="field-inline">
+        <input class="input" id="key-groq" type="password" autocomplete="off" spellcheck="false" placeholder="gsk_..." aria-describedby="key-groq-hint">
+        <button type="button" class="btn btn-ghost" id="toggle-groq" aria-pressed="false">Mostrar</button>
+      </div>
+      <p class="field-hint" id="key-groq-hint">Nenhuma chave salva nesta aba.</p>
+      <div class="actions-row actions-row--wrap">
+        <button type="button" class="btn" id="test-groq">Testar Groq</button>
+        <a class="btn btn-ghost" href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">Obter chave</a>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="key-gemini">Chave do Google Gemini (visão)</label>
+      <div class="field-inline">
+        <input class="input" id="key-gemini" type="password" autocomplete="off" spellcheck="false" placeholder="AIza..." aria-describedby="key-gemini-hint">
+        <button type="button" class="btn btn-ghost" id="toggle-gemini" aria-pressed="false">Mostrar</button>
+      </div>
+      <p class="field-hint" id="key-gemini-hint">Nenhuma chave salva nesta aba.</p>
+      <div class="actions-row actions-row--wrap">
+        <button type="button" class="btn" id="test-gemini">Testar Gemini</button>
+        <a class="btn btn-ghost" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Obter chave</a>
+      </div>
+    </div>
+
+    <p class="settings-status" id="settings-status" aria-live="polite"></p>
+  </div>
+  <div class="dialog__actions">
+    <button type="button" class="btn btn-danger-text" id="forget-keys">Esquecer chaves</button>
+    <button type="button" class="btn btn-primary" id="save-keys">Salvar chaves</button>
+  </div>
+</dialog>
+
+<dialog id="howto-modal" class="dialog" aria-labelledby="howto-title">
+  <div class="dialog__head">
+    <h2 id="howto-title">Como funciona</h2>
+    <button type="button" class="dialog-close" id="close-howto" aria-label="Fechar">×</button>
+  </div>
+  <div class="dialog__body">
+    <h3>O que o app faz</h3>
+    <ul class="plain-list">
+      <li>Lê uma foto do seu material com visão computacional (Gemini).</li>
+      <li>Gera resumo, tópicos, flashcards, quiz e glossário com citações do material (Groq).</li>
+      <li>Transcreve uma pergunta falada (Groq Whisper) e responde com base no material.</li>
+      <li>Mantém um histórico local com status, exportação e limpeza.</li>
+    </ul>
+
+    <h3>O que ele não faz</h3>
+    <ul class="plain-list">
+      <li>Não resolve provas ou avaliações em andamento.</li>
+      <li>Não escreve trabalho autoral para entrega.</li>
+      <li>Não dá diagnóstico médico, orientação jurídica ou recomendação financeira.</li>
+      <li>Não processa dados pessoais de terceiros.</li>
+      <li>Não garante acerto: o conteúdo é rascunho e pode alucinar.</li>
+    </ul>
+
+    <h3>Custos e privacidade</h3>
+    <p>Projeto acadêmico gratuito. O custo marginal é pago por você na sua conta do provedor, via chave de teste em free tier. Sem backend: as chaves ficam em <em>sessionStorage</em> e o histórico em <em>localStorage</em>, neste navegador.</p>
+
+    <h3>Limites técnicos</h3>
+    <ul class="plain-list">
+      <li>Imagem: até 10 MB, redimensionada para 1600 px e convertida em JPEG.</li>
+      <li>Áudio: até 2 minutos e 25 MB; transcrição editável.</li>
+      <li>Texto do material: até 30 mil caracteres por geração.</li>
+      <li>Classificador de escopo e scanner de dados são heurísticos, não um moderador profissional.</li>
+    </ul>
+  </div>
+  <div class="dialog__actions">
+    <button type="button" class="btn btn-primary" id="close-howto-ok">Entendi</button>
+  </div>
+</dialog>
+
+<dialog id="sensitive-modal" class="dialog" aria-labelledby="sensitive-title">
+  <div class="dialog__head">
+    <h2 id="sensitive-title">Dados pessoais detectados</h2>
+  </div>
+  <div class="dialog__body">
+    <p>Antes de enviar ao Groq, encontramos possíveis dados pessoais. Você pode enviar com esses trechos mascarados ou cancelar o envio.</p>
+    <div id="sensitive-types" class="tag-list"></div>
+    <p class="field-hint">Prévia do que seria enviado, já mascarado:</p>
+    <div id="sensitive-preview" class="sensitive-preview"></div>
+  </div>
+  <div class="dialog__actions">
+    <button type="button" class="btn btn-ghost" id="sensitive-cancel">Cancelar</button>
+    <button type="button" class="btn btn-primary" id="sensitive-send">Enviar mascarado</button>
+  </div>
+</dialog>
+
+<dialog id="confirm-modal" class="dialog" aria-labelledby="confirm-title">
+  <div class="dialog__head">
+    <h2 id="confirm-title">Confirmar</h2>
+  </div>
+  <div class="dialog__body">
+    <p id="confirm-message"></p>
+  </div>
+  <div class="dialog__actions">
+    <button type="button" class="btn btn-ghost" id="confirm-cancel">Cancelar</button>
+    <button type="button" class="btn btn-primary" id="confirm-ok">Confirmar</button>
+  </div>
+</dialog>
+
+<div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="false"></div>
+
+<noscript>
+  <p class="noscript">O EstudoAtivo precisa de JavaScript com ES Modules para funcionar. Ative o JavaScript ou use um navegador atualizado.</p>
+</noscript>
+
+<script type="module" src="./js/app.js"></script>
+</body>
+</html>
