@@ -29,10 +29,13 @@ if (!/^https?:\/\//.test(repo) || !/^https?:\/\//.test(app)) {
 const targets = [
   'README.md',
   'docs/is-canvas.md',
+  'docs/riscos-eticos.md',
+  'docs/decisoes.md',
   'docs/uso-de-ia.md',
   'docs/roteiro-apresentacao.md',
   'docs/como-testar.md',
   'slides/index.html',
+  'slides/README.md',
 ];
 
 const htmlEscape = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
