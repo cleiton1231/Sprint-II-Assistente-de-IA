@@ -115,6 +115,6 @@ Regras: puras, determinísticas, sem rede, testáveis em Node.
 
 ## Assets
 
-- `assets/exemplos/material-exemplo.png` (imagem de material de estudo, sem dados reais).
-- `assets/exemplos/pergunta-exemplo.mp3` (pergunta curta em PT-BR, sem terceiros).
+- `assets/exemplos/email-exemplo.png` (print de e-mail fictício, sem dados reais).
+- `assets/exemplos/instrucao-exemplo.mp3` (instrução curta em PT-BR, sem terceiros).
 - Se um asset faltar, a UI mostra mensagem e continua funcionando com upload.

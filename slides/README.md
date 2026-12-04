@@ -78,7 +78,7 @@ Se a captura for de um estado de erro, tudo bem — desde que seja um erro real 
 ### 3.3 Sobre `tools/e2e.mjs`
 
 O script de E2E usa **APIs simuladas** para testar estados da interface e gera capturas em
-`assets/screenshots/` (`00-inicio.png`, `01-material.png`, etc.). Essas imagens **não** entram
+`assets/screenshots/` (`00-inicio.png`, `01-email.png`, `02-triagem.png`, etc.). Essas imagens **não** entram
 automaticamente no deck, porque as molduras apontam para `assets/screenshots/reais/`. Elas:
 
 - servem para testar layout e estados;
