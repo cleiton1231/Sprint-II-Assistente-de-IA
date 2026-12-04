@@ -1,0 +1,12 @@
+# MODELO — copie para chaves-teste.txt e preencha com chaves REAIS de teste.
+# O arquivo chaves-teste.txt é ignorado pelo Git e deve ir apenas dentro do .zip da entrega.
+# Use chaves exclusivas para a disciplina, de preferência em camada gratuita ou com limite de gasto.
+# Revogue as chaves depois da divulgação da nota.
+
+GROQ_API_KEY=gsk_SUA_CHAVE_AQUI
+# Serviço: S2 Texto (LLM) + S3 Áudio (Whisper) — https://console.groq.com/keys
+# Criada em: AAAA-MM-DD | Limite: free tier / US$ 0 | Revogar após a nota
+
+GEMINI_API_KEY=SUA_CHAVE_AQUI
+# Serviço: S1 Visão — https://aistudio.google.com/apikey
+# Criada em: AAAA-MM-DD | Limite: free tier | Revogar após a nota
