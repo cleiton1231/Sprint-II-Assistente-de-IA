@@ -1,6 +1,6 @@
 # Roteiro de apresentação — EcoMail Triagem (5 minutos)
 
-**Sprint 3 (TI2) · Integrantes:** {{NOME_1}} e {{NOME_2}}
+**Sprint 3 (TI2) · Integrante:** Vitor Mazzonetto (trabalho individual)
 **Formato:** 9 slides + demonstração ao vivo · **Tempo-alvo:** 4 min 50 s (limite 5 min)
 **Documentos de apoio:** [`is-canvas.md`](is-canvas.md) · [`riscos-eticos.md`](riscos-eticos.md) · [`como-testar.md`](como-testar.md) · [`decisoes.md`](decisoes.md)
 
@@ -13,14 +13,14 @@
 
 | Tempo | Slide | Conteúdo | Quem fala |
 |---|---|---|---|
-| 0:00–0:10 | 1 | Capa: produto, dupla, disciplina | {{NOME_1}} |
-| 0:10–0:45 | 2 | Problema e proposta de valor | {{NOME_1}} |
-| 0:45–1:25 | 3 | Evolução do IS Canvas (Sprint I → II → III) | {{NOME_1}} |
-| 1:25–2:20 | 4 | Arquitetura e os 3 serviços | {{NOME_2}} |
-| 2:20–3:50 | 5 e 7 | Demo ao vivo (90 s) | {{NOME_2}} opera · {{NOME_1}} narra |
-| 3:50–4:25 | 6 | Ética: riscos e controles | {{NOME_1}} |
-| 4:25–4:45 | 8 | Limitações, aprendizados e próximos passos | {{NOME_2}} |
-| 4:45–4:55 | 9 | Links e obrigado | {{NOME_2}} |
+| 0:00–0:10 | 1 | Capa: produto, autor, disciplina | Vitor Mazzonetto |
+| 0:10–0:45 | 2 | Problema e proposta de valor | Vitor Mazzonetto |
+| 0:45–1:25 | 3 | Evolução do IS Canvas (Sprint I → II → III) | Vitor Mazzonetto |
+| 1:25–2:20 | 4 | Arquitetura e os 3 serviços | Vitor Mazzonetto |
+| 2:20–3:50 | 5 e 7 | Demo ao vivo (90 s) | Vitor Mazzonetto (opera e narra) |
+| 3:50–4:25 | 6 | Ética: riscos e controles | Vitor Mazzonetto |
+| 4:25–4:45 | 8 | Limitações, aprendizados e próximos passos | Vitor Mazzonetto |
+| 4:45–4:55 | 9 | Links e obrigado | Vitor Mazzonetto |
 
 **Se o tempo apertar:** corte a seção 8 para uma frase (“as limitações estão no slide e no
 README”) e preserve a demo e os links. Nunca corte a ética inteira: ela vale nota.
@@ -31,7 +31,7 @@ README”) e preserve a demo e os links. Nunca corte a ética inteira: ela vale 
 
 ### Slide 1 — Capa (10 s)
 
-> “Somos {{NOME_1}} e {{NOME_2}}. Este é o **EcoMail Triagem**: um e-mail recebido vira triagem e
+> “Sou Vitor Mazzonetto. Este é o **EcoMail Triagem**: um e-mail recebido vira triagem e
 > rascunho de resposta, com três serviços de IA, fonte à vista e nenhum envio automático.”
 
 Não leia o slide. Diga o nome do produto e o que ele faz em uma frase.
@@ -257,15 +257,9 @@ mantém o que já foi gerado. Prefiro mostrar o erro a inventar um resultado.”
 
 ---
 
-## 6. Divisão de fala e ensaio
+## 6. Ensaio (apresentação individual)
 
-| Momento | {{NOME_1}} | {{NOME_2}} |
-|---|---|---|
-| Slides 1–3 | Fala e aponta a evolução | Escuta e controla o tempo |
-| Slide 4 | Apoia a explicação da ética | Explica arquitetura e serviços |
-| Demo | Narra e marca o tempo | Opera o app |
-| Slide 6 | Explica riscos e controles | Mostra o slide |
-| Slides 8–9 | Fecha limitações | Mostra links e agradece |
+Como o trabalho é individual, Vitor Mazzonetto fala e opera o app. Deixe a aba do app pronta antes do slide 5 e use o slide 7 como plano B se a demo falhar.
 
 **Ensaio:** mínimo 2 cronometrados. No primeiro, marque onde passou de 30 s no mesmo slide. No
 segundo, simule uma falha (desligar a rede no meio) e pratique o plano B. Grave o ensaio e

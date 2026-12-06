@@ -1,6 +1,6 @@
 # Decisões de arquitetura e escopo — EcoMail Triagem
 
-**Sprint 3 (TI2) · Integrantes:** {{NOME_1}} e {{NOME_2}}
+**Sprint 3 (TI2) · Integrante:** Vitor Mazzonetto (trabalho individual)
 **Última atualização:** 2026-12-04
 **Formato:** registro curto de decisão (contexto → decisão → alternativas → consequências)
 
@@ -413,7 +413,7 @@
 ## Pendências de decisão (para os integrantes)
 
 - [ ] Confirmar os modelos em `config.js` com uma chave real antes da demo.
-- [ ] Decidir se o áudio de exemplo será sintetizado ou gravado pela própria dupla (recomendado, sem voz de terceiros) e atualizar `assets/exemplos/CREDITS.md`.
+- [ ] Decidir se o áudio de exemplo será sintetizado ou gravado pelo próprio autor (recomendado, sem voz de terceiros) e atualizar `assets/exemplos/CREDITS.md`.
 - [ ] Definir os nomes dos arquivos de evidência e quem captura cada print.
 - [ ] Revisar a CSP depois de qualquer troca de endpoint.
 - [ ] Confirmar que não existe nenhum caminho de envio automático no código.

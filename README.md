@@ -2,15 +2,15 @@
 
 > **Transforme um e-mail recebido em uma triagem acionável e um rascunho de resposta — com a fonte à vista, dados faltantes marcados e revisão humana obrigatória.**
 
-**Integrantes:** {{NOME_1}} e {{NOME_2}}<br>
+**Integrante:** Vitor Mazzonetto (trabalho individual)<br>
 **Disciplina:** TI2 — Sprint 3 (MVP de sistema inteligente com 3 serviços de IA)<br>
-**Aplicação publicada:** {{APP_URL}}<br>
-**Repositório:** {{REPO_URL}}
+**Aplicação publicada:** https://cleiton1231.github.io/Sprint-II-Assistente-de-IA/<br>
+**Repositório:** https://github.com/cleiton1231/Sprint-II-Assistente-de-IA/tree/sprint-3
 
 > [!IMPORTANT]
-> **Este README contém placeholders e pendências humanas.** Antes de entregar, substitua
-> `{{NOME_1}}`, `{{NOME_2}}`, `{{REPO_URL}}` e `{{APP_URL}}`, crie as chaves de teste, execute
-> o checklist T1–T20 com APIs reais, capture os quatro prints e gere o PDF final. O repositório
+> **Este README ainda tem pendências humanas.** Nome e URLs já foram preenchidos e as chaves
+> de teste foram validadas no smoke test (2026-12-06). Antes de entregar, execute o checklist
+> T1–T20 com APIs reais, capture os quatro prints e gere o PDF final. O repositório
 > **não afirma** que os testes com provedores reais já passaram nem que o app já está publicado:
 > essas verificações precisam ser feitas e registradas em `docs/evidencias/`.
 
@@ -509,7 +509,7 @@ reais.
 ## 14. Licença
 
 Código sob licença **MIT** — veja [`LICENSE`](LICENSE). Os exemplos têm licenças próprias e
-créditos em `assets/exemplos/CREDITS.md`. Se a dupla substituir os exemplos por material próprio
+créditos em `assets/exemplos/CREDITS.md`. Se o autor substituir os exemplos por material próprio
 — o que é recomendado —, atualize os créditos e registre o consentimento do áudio.
 
 ---

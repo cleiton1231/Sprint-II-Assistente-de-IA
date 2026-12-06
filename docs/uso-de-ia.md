@@ -1,8 +1,8 @@
 # Uso de IA no desenvolvimento — EcoMail Triagem
 
-**Sprint 3 (TI2) · Integrantes:** {{NOME_1}} e {{NOME_2}}
-**Última atualização:** 2026-12-04
-**Status:** rascunho para revisão e assinatura dos integrantes
+**Sprint 3 (TI2) · Integrante:** Vitor Mazzonetto (trabalho individual)
+**Última atualização:** 2026-12-06
+**Status:** preenchido com os fatos conhecidos; falta revisão e assinatura do autor
 
 > [!IMPORTANT]
 > Este documento é uma **declaração de transparência**, não uma defesa automática. Ele registra
@@ -41,12 +41,12 @@ com APIs reais ou que o app já está publicado. Essas afirmações só podem se
 | Item | Preenchimento |
 |---|---|
 | Ferramenta principal | OpenCode (agentes de codificação em terminal) |
-| Modelo(s) usado(s) | {{MODELOS_USADOS}} (ex.: modelos de linguagem configurados no OpenCode) |
-| Período de uso | {{DATA_INICIO}} a {{DATA_FIM}} |
-| Ambiente | {{SISTEMA_OPERACIONAL}} · Node {{VERSAO_NODE}} · navegador {{NAVEGADOR}} |
-| Outras ferramentas de IA | {{OUTRAS_FERRAMENTAS}} (ou “nenhuma”) |
-| Quem revisou | {{NOME_1}} e {{NOME_2}} |
-| Repositório | {{REPO_URL}} |
+| Modelo(s) usado(s) | OpenCode: [informar o modelo configurado] · Claude Code: Claude Opus 5.5 (ajustes finais de 2026-12-06) |
+| Período de uso | 2026-12-04 a 2026-12-06 |
+| Ambiente | Linux (Fedora 44) · Node v22.23.1 · navegador [informar navegador usado na demo] |
+| Outras ferramentas de IA | Claude Code (Anthropic), usado em 2026-12-06 para corrigir modelos descontinuados, validar chaves e personalizar a entrega |
+| Quem revisou | Vitor Mazzonetto (trabalho individual) |
+| Repositório | https://github.com/cleiton1231/Sprint-II-Assistente-de-IA/tree/sprint-3 |
 | Base anterior | EcoMail (Sprint I) e assistente do EcoMail (Sprint II) |
 
 > Não declare ferramenta que não foi usada. Se apenas um integrante operou os agentes, registre
@@ -86,16 +86,16 @@ não substitui teste: cada checkpoint precisa de validação real.
 
 | Área | Como a IA apoiou | O que precisa ser validado ou ajustado por vocês | Evidência |
 |---|---|---|---|
-| Estrutura HTML/CSS | Rascunho do layout, estados, modal de chaves, campos de e-mail, tom e histórico | Contraste, foco, alvos de toque, textos e comportamento em 375 px | {{EVIDENCIA_UI}} |
-| S1 — Visão | Chamada ao Gemini, prompt de extração, downscale, parsing e mensagens de erro | Print real, print ruim, imagem sem e-mail, dados sensíveis e modelo em `config.js` | {{EVIDENCIA_S1}} |
-| S2 — Texto | Prompt de triagem, schema JSON, riscos, `[completar]` e rascunho por tom | E-mail incompleto, prazo/valor ausente, JSON inválido, citação e recusa | {{EVIDENCIA_S2}} |
-| S3 — Áudio | `MediaRecorder`, upload, transcrição e aplicação da instrução | Microfone negado, Safari, ruído, sotaque e limite de 2 min | {{EVIDENCIA_S3}} |
-| Camada ética | Regex de dados sensíveis, Luhn, classificador de escopo e detector de injection | Falsos positivos/negativos, CPF/senha fictícios, phishing e injection | {{EVIDENCIA_ETICA}} |
-| Histórico e armazenamento | Schema versionado, limite de 30 itens, exportação e limpeza | Reload, quota, limpeza e ausência de mídia/chaves no histórico | {{EVIDENCIA_HISTORICO}} |
-| Erros e retry | Normalização de `ServiceError`, backoff e mensagens | 401, 429, timeout, rede off, payload grande e `MIC_DENIED` | {{EVIDENCIA_ERROS}} |
-| Testes automatizados | Casos de ética, HTTP e utilitários | `node --test`, `tools/e2e.mjs` e `tools/e2e-erros.mjs` | {{EVIDENCIA_TESTES}} |
-| Documentação | Rascunhos de canvas, riscos, decisões, roteiro e README | Reescrita com as decisões reais, placeholders e conferência de números | {{EVIDENCIA_DOCS}} |
-| Slides | Estrutura, diagramas SVG e CSS de impressão | Inclusão de prints reais, revisão de texto e ensaio cronometrado | {{EVIDENCIA_SLIDES}} |
+| Estrutura HTML/CSS | Rascunho do layout, estados, modal de chaves, campos de e-mail, tom e histórico | Contraste, foco, alvos de toque, textos e comportamento em 375 px | Pendente |
+| S1 — Visão | Chamada ao Gemini, prompt de extração, downscale, parsing e mensagens de erro | Print real, print ruim, imagem sem e-mail, dados sensíveis e modelo em `config.js` | Smoke test 2026-12-06: Gemini conecta; `gemini-3.5-flash-lite` leu o print de exemplo (teste direto na API). Teste no app: pendente |
+| S2 — Texto | Prompt de triagem, schema JSON, riscos, `[completar]` e rascunho por tom | E-mail incompleto, prazo/valor ausente, JSON inválido, citação e recusa | Smoke test 2026-12-06: Groq `openai/gpt-oss-120b` respondeu. Casos de borda no app: pendentes |
+| S3 — Áudio | `MediaRecorder`, upload, transcrição e aplicação da instrução | Microfone negado, Safari, ruído, sotaque e limite de 2 min | Pendente (Whisper não é chamado no smoke test) |
+| Camada ética | Regex de dados sensíveis, Luhn, classificador de escopo e detector de injection | Falsos positivos/negativos, CPF/senha fictícios, phishing e injection | Testes unitários de ética passam; casos manuais pendentes |
+| Histórico e armazenamento | Schema versionado, limite de 30 itens, exportação e limpeza | Reload, quota, limpeza e ausência de mídia/chaves no histórico | Pendente |
+| Erros e retry | Normalização de `ServiceError`, backoff e mensagens | 401, 429, timeout, rede off, payload grande e `MIC_DENIED` | Simulados em `docs/evidencias/` (T01, T02, T13, T14, T15); reais pendentes |
+| Testes automatizados | Casos de ética, HTTP e utilitários | `node --test`, `tools/e2e.mjs` e `tools/e2e-erros.mjs` | `node --test` 97/97 em 2026-12-06 (executado pelo Claude Code). e2e não executado: falta Playwright |
+| Documentação | Rascunhos de canvas, riscos, decisões, roteiro e README | Reescrita com as decisões reais, placeholders e conferência de números | Nome, URLs e modelos atualizados em 2026-12-06; revisão de texto pendente |
+| Slides | Estrutura, diagramas SVG e CSS de impressão | Inclusão de prints reais, revisão de texto e ensaio cronometrado | Pendente (prints reais e ensaio) |
 
 ### 4.1 O que os agentes **não** fizeram
 
@@ -115,22 +115,22 @@ responsáveis. “Pendente” é uma resposta honesta.
 
 | Fase | Entregue | Como a IA apoiou | Validação humana (data · responsável) | Evidência |
 |---|---|---|---|---|
-| **P0 — Contexto e fundação** | Estrutura, `.gitignore`, decisões iniciais, leitura das sprints anteriores | Organizou o contexto e criou o esqueleto documental | {{P0_VALIDACAO}} | {{P0_EVIDENCIA}} |
-| **P1 — UI, chaves, ética e histórico** | Interface responsiva, onboarding, modal de chaves, camada ética, histórico e transparência | Gerou HTML/CSS, módulos e testes iniciais | {{P1_VALIDACAO}} | {{P1_EVIDENCIA}} |
-| **P2 — S1 Visão** | Extração de assunto/remetente/corpo, qualidade, ilegíveis e alerta de dados sensíveis | Gerou adaptador, prompt, downscale e validação | {{P2_VALIDACAO}} | {{P2_EVIDENCIA}} |
-| **P3 — S2 Texto** | Triagem com intenção/tom/urgência, riscos, lacunas e rascunho por tom | Gerou prompt, schema, validação e cards | {{P3_VALIDACAO}} | {{P3_EVIDENCIA}} |
-| **P4 — S3 Áudio** | Gravação, upload, exemplo, transcrição editável e aplicação da instrução | Gerou adaptador, MediaRecorder e integração | {{P4_VALIDACAO}} | {{P4_EVIDENCIA}} |
-| **P5 — Integração e erros** | Máquina de estados, retry, status no histórico, cópia/exportação e limpeza | Gerou orquestração e tratamento de falhas | {{P5_VALIDACAO}} | {{P5_EVIDENCIA}} |
-| **P6 — Qualidade** | Acessibilidade, testes unitários, checklist e prints | Gerou casos de teste e revisão de acessibilidade | {{P6_VALIDACAO}} | {{P6_EVIDENCIA}} |
-| **P7 — Docs, slides e deploy** | Canvas, riscos, README, roteiro, deck, PDF e publicação | Gerou rascunhos e CSS de impressão | {{P7_VALIDACAO}} | {{P7_EVIDENCIA}} |
+| **P0 — Contexto e fundação** | Estrutura, `.gitignore`, decisões iniciais, leitura das sprints anteriores | Organizou o contexto e criou o esqueleto documental | Pendente | Pendente |
+| **P1 — UI, chaves, ética e histórico** | Interface responsiva, onboarding, modal de chaves, camada ética, histórico e transparência | Gerou HTML/CSS, módulos e testes iniciais | Pendente | Pendente |
+| **P2 — S1 Visão** | Extração de assunto/remetente/corpo, qualidade, ilegíveis e alerta de dados sensíveis | Gerou adaptador, prompt, downscale e validação | Pendente | Pendente |
+| **P3 — S2 Texto** | Triagem com intenção/tom/urgência, riscos, lacunas e rascunho por tom | Gerou prompt, schema, validação e cards | Pendente | Pendente |
+| **P4 — S3 Áudio** | Gravação, upload, exemplo, transcrição editável e aplicação da instrução | Gerou adaptador, MediaRecorder e integração | Pendente | Pendente |
+| **P5 — Integração e erros** | Máquina de estados, retry, status no histórico, cópia/exportação e limpeza | Gerou orquestração e tratamento de falhas | Pendente | Pendente |
+| **P6 — Qualidade** | Acessibilidade, testes unitários, checklist e prints | Gerou casos de teste e revisão de acessibilidade | Pendente | Pendente |
+| **P7 — Docs, slides e deploy** | Canvas, riscos, README, roteiro, deck, PDF e publicação | Gerou rascunhos e CSS de impressão | Pendente | Pendente |
 
 ### 5.1 Checkpoints humanos
 
 | Checkpoint | O que deve ser mostrado | Quem validou | Data | Resultado |
 |---|---|---|---|---|
-| **P1** | Tela, chaves, ética e histórico | {{P1_RESPONSAVEL}} | {{P1_DATA}} | {{P1_RESULTADO}} |
-| **P4** | Demo dos três serviços ponta a ponta | {{P4_RESPONSAVEL}} | {{P4_DATA}} | {{P4_RESULTADO}} |
-| **P7** | Revisão final, PDF, URL pública e ensaio | {{P7_RESPONSAVEL}} | {{P7_DATA}} | {{P7_RESULTADO}} |
+| **P1** | Tela, chaves, ética e histórico | Vitor Mazzonetto | Pendente | Pendente |
+| **P4** | Demo dos três serviços ponta a ponta | Vitor Mazzonetto | Pendente | Pendente |
+| **P7** | Revisão final, PDF, URL pública e ensaio | Vitor Mazzonetto | Pendente | Pendente |
 
 ---
 
@@ -151,7 +151,9 @@ Os agentes receberam, entre outras, instruções equivalentes a:
 Registre aqui os prompts adicionais que vocês usaram e que mudaram decisões do projeto:
 
 ```text
-{{PROMPTS_ADICIONAIS}}
+2026-12-06 (Claude Code): "trocar os modelos descontinuados" → texto passou de llama-3.3-70b-versatile para
+openai/gpt-oss-120b e visão de gemini-2.5-flash para gemini-3.5-flash-lite, após comparar os modelos
+gratuitos do AI Studio. Decidido manter a voz no Whisper da Groq (limite grátis maior e dois provedores).
 ```
 
 ### 6.2 Prompts do produto (versionados em `js/prompts.js`)
@@ -187,7 +189,11 @@ executado ou validado por pessoas**:
 **O que aprendemos/validamos (2–4 frases concretas):**
 
 ```text
-{{APRENDIZADOS}}
+1. Os IDs de modelo mudam rápido: llama-3.3-70b-versatile saiu da Groq e gemini-2.5-flash não aceita
+   chaves novas. Centralizar em js/config.js e rodar o smoke test antes da entrega evitou demo quebrada.
+2. O gpt-oss-120b gasta tokens "pensando"; com max_tokens 5 a resposta vinha vazia. Passamos a usar
+   reasoning_effort low.
+[complete com o que você observou nos testes reais]
 ```
 
 Exemplos do tipo de frase que vale: “o teste com print de phishing fictício mostrou que a triagem
@@ -213,16 +219,15 @@ e-mail não tinha data e passamos a exigir `[completar]`”, “o Safari exigiu 
 
 ## 9. Declaração final (assinar após preencher)
 
-> Declaramos que as informações acima refletem o uso real de ferramentas de IA no
-> desenvolvimento do EcoMail Triagem. O código, os textos e os slides foram revisados por nós,
-> que assumimos responsabilidade pelo conteúdo apresentado. Os testes e evidências citados
-> foram executados por nós, e não pela ferramenta de IA. Nenhuma chave de API, e-mail real ou
+> Declaro que as informações acima refletem o uso real de ferramentas de IA no
+> desenvolvimento do EcoMail Triagem. O código, os textos e os slides foram revisados por mim,
+> que assumo responsabilidade pelo conteúdo apresentado. Os testes com APIs reais e as evidências de uso
+> foram executados por mim; as execuções automáticas feitas pela IA estão identificadas na seção 4. Nenhuma chave de API, e-mail real ou
 > dado pessoal de terceiros foi incluído no repositório, nos slides ou nos exemplos.
 
 | Integrante | Assinatura | Data |
 |---|---|---|
-| {{NOME_1}} | ______________________________ | ____/____/______ |
-| {{NOME_2}} | ______________________________ | ____/____/______ |
+| Vitor Mazzonetto | ______________________________ | ____/____/______ |
 
 ---
 

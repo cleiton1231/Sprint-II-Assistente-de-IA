@@ -1,7 +1,7 @@
 # IS Canvas — EcoMail Triagem
 
 **Sprint 3 (TI2) · MVP de sistema inteligente com três serviços de IA**
-**Integrantes:** {{NOME_1}} e {{NOME_2}}
+**Integrante:** Vitor Mazzonetto (trabalho individual)
 **Última atualização:** 2026-12-04
 **Documentos relacionados:** [`README.md`](../README.md) · [`riscos-eticos.md`](riscos-eticos.md) · [`decisoes.md`](decisoes.md) · [`sprint3-spec.md`](sprint3-spec.md)
 
@@ -265,7 +265,7 @@ assumida e documentada como risco (ver [`riscos-eticos.md`](riscos-eticos.md), R
 | **Áudio (Groq)** | Segundos/minutos de áudio transcritos | Free tier / limite da chave do usuário |
 | **Hospedagem** | GitHub Pages | Gratuita para repositório público |
 | **Infraestrutura própria** | Servidor, banco, domínio | Zero — não existe backend |
-| **Desenvolvimento** | Tempo da dupla | Custo acadêmico |
+| **Desenvolvimento** | Tempo do autor | Custo acadêmico |
 
 **Controles de custo no produto:** limites de 10 MB/1600 px para imagem, 2 min/25 MB para áudio,
 30 mil caracteres de e-mail; uma requisição por vez por serviço; nenhum processamento em lote;
@@ -462,7 +462,7 @@ O mapa completo está em [`riscos-eticos.md`](riscos-eticos.md).
 | P2 | O navegador da banca suporta ES Modules e `fetch` | O app não roda em navegadores muito antigos; testar antes |
 | P3 | O microfone pode estar bloqueado na sala | Há upload de áudio e áudio de exemplo como fallback |
 | P4 | Os modelos configurados continuam disponíveis na data da demo | Trocar o ID em `config.js` e revalidar com o smoke test |
-| P5 | A dupla consegue explicar o código gerado com apoio de IA | Ler `docs/uso-de-ia.md` e ensaiar as respostas do roteiro |
+| P5 | O autor consegue explicar o código gerado com apoio de IA | Ler `docs/uso-de-ia.md` e ensaiar as respostas do roteiro |
 | P6 | O print de exemplo não contém dados reais | Substituir por material fictício antes de publicar |
 
 **Questões em aberto para os integrantes:**

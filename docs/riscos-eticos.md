@@ -1,6 +1,6 @@
 # Riscos éticos, controles e limitações — EcoMail Triagem
 
-**Sprint 3 (TI2) · Integrantes:** {{NOME_1}} e {{NOME_2}}
+**Sprint 3 (TI2) · Integrante:** Vitor Mazzonetto (trabalho individual)
 **Última atualização:** 2026-12-04
 **Documentos relacionados:** [`is-canvas.md`](is-canvas.md) · [`README.md`](../README.md) · [`como-testar.md`](como-testar.md) · [`decisoes.md`](decisoes.md)
 
@@ -212,7 +212,7 @@ backend e ao reduzir o dado enviado. Ainda assim:
 
 | Risco | Exemplo | Mitigação |
 |---|---|---|
-| Código que a dupla não entende | Serviço gerado sem explicação | Ler cada módulo, rodar os testes e conseguir explicar o fluxo; registrar em `docs/uso-de-ia.md` |
+| Código que o autor não entende | Serviço gerado sem explicação | Ler cada módulo, rodar os testes e conseguir explicar o fluxo; registrar em `docs/uso-de-ia.md` |
 | Teste “de fachada” | Declarar que passou sem executar | Guardar saída real em `docs/evidencias/`; não inventar prints |
 | Prompt copiado sem ajuste | Instrução que não cita fonte ou que inventa prazo | Revisar `js/prompts.js` e testar com e-mail incompleto |
 | Dependência de modelo descontinuado | ID fixo que deixa de existir | Centralizar em `config.js`; smoke test antes da demo |
@@ -270,7 +270,7 @@ backend e ao reduzir o dado enviado. Ainda assim:
 
 ---
 
-## 9. Processo de revisão ética da dupla
+## 9. Processo de revisão ética do autor
 
 Antes de entregar, responder por escrito em `docs/evidencias/revisao-etica.md` (ou neste
 documento):
