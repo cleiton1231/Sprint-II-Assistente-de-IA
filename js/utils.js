@@ -1,5 +1,5 @@
 // Utilitários do EcoMail Triagem.
-// - Funções puras (testáveis em Node): safeJsonParse, validateStudy, clampText, formatBytes,
+// - Funções puras (testáveis em Node): safeJsonParse, validateTriage, clampText, formatBytes,
 //   formatDuration, escapeHtml.
 // - Funções de navegador (imagem, base64, download): usadas apenas pela UI/serviços.
 // Nenhuma função daqui faz chamada de rede nem lê chaves.
@@ -9,12 +9,11 @@ import { ServiceError } from './services/http.js';
 
 const IMAGE_MIME_RE = /^image\//i;
 
-// Limites do schema de estudo (contrato em docs/contrato-tecnico.md).
-const STUDY_LIMITS = Object.freeze({
+// Limites do schema da triagem (contrato em docs/contrato-tecnico.md).
+const TRIAGE_LIMITS = Object.freeze({
   summary: 4000,
   topics: 12,
   flashcards: 20,
-  quiz: 10,
   glossary: 30,
   gaps: 12,
   risks: 10,
@@ -128,7 +127,7 @@ export function safeJsonParse(input) {
   return { ok: false, value: null, error: 'JSON inválido.' };
 }
 
-// ---------------------------------------------------------------- schema de estudo
+// ---------------------------------------------------------------- schema da triagem
 
 function pickField(object, names) {
   if (!object || typeof object !== 'object') return undefined;
@@ -155,7 +154,7 @@ function asStringArray(value, maxItems, maxLength) {
     .slice(0, maxItems);
 }
 
-function emptyStudy() {
+function emptyTriage() {
   return {
     summary: '',
     intent: 'outro',
@@ -166,7 +165,6 @@ function emptyStudy() {
     urgencyReason: '',
     topics: [],
     flashcards: [],
-    quiz: [],
     glossary: [],
     gaps: [],
     risks: [],
@@ -190,7 +188,7 @@ function normalizeRisk(item, index, errors) {
   }
   const description = asString(
     pickField(item, ['description', 'descricao', 'descrição', 'detail']),
-    STUDY_LIMITS.field,
+    TRIAGE_LIMITS.field,
   );
   if (!description) {
     errors.push(`risks[${index}] sem "description".`);
@@ -201,7 +199,7 @@ function normalizeRisk(item, index, errors) {
     description,
     evidence: asString(
       pickField(item, ['evidence', 'evidencia', 'evidência', 'source', 'fonte']),
-      STUDY_LIMITS.evidence,
+      TRIAGE_LIMITS.evidence,
     ),
     severity: pickEnum(pickField(item, ['severity', 'severidade']), ['baixa', 'media', 'alta'], 'media'),
   };
@@ -209,7 +207,7 @@ function normalizeRisk(item, index, errors) {
 
 function normalizeTopic(item, index, errors) {
   if (typeof item === 'string') {
-    const title = asString(item, STUDY_LIMITS.title);
+    const title = asString(item, TRIAGE_LIMITS.title);
     if (!title) {
       errors.push(`topics[${index}] sem título.`);
       return null;
@@ -220,7 +218,7 @@ function normalizeTopic(item, index, errors) {
     errors.push(`topics[${index}] não é um objeto.`);
     return null;
   }
-  const title = asString(pickField(item, ['title', 'titulo', 'título', 'topic']), STUDY_LIMITS.title);
+  const title = asString(pickField(item, ['title', 'titulo', 'título', 'topic']), TRIAGE_LIMITS.title);
   if (!title) {
     errors.push(`topics[${index}] sem "title".`);
     return null;
@@ -229,9 +227,9 @@ function normalizeTopic(item, index, errors) {
     title,
     explanation: asString(
       pickField(item, ['explanation', 'explicacao', 'explicação', 'detail', 'descricao']),
-      STUDY_LIMITS.field,
+      TRIAGE_LIMITS.field,
     ),
-    source: asString(pickField(item, ['source', 'fonte', 'citation', 'citacao', 'trecho']), STUDY_LIMITS.source),
+    source: asString(pickField(item, ['source', 'fonte', 'citation', 'citacao', 'trecho']), TRIAGE_LIMITS.source),
   };
 }
 
@@ -240,8 +238,8 @@ function normalizeFlashcard(item, index, errors) {
     errors.push(`flashcards[${index}] não é um objeto.`);
     return null;
   }
-  const question = asString(pickField(item, ['question', 'pergunta']), STUDY_LIMITS.field);
-  const answer = asString(pickField(item, ['answer', 'resposta']), STUDY_LIMITS.field);
+  const question = asString(pickField(item, ['question', 'pergunta']), TRIAGE_LIMITS.field);
+  const answer = asString(pickField(item, ['answer', 'resposta']), TRIAGE_LIMITS.field);
   if (!question || !answer) {
     errors.push(`flashcards[${index}] sem "question"/"answer".`);
     return null;
@@ -249,56 +247,7 @@ function normalizeFlashcard(item, index, errors) {
   return {
     question,
     answer,
-    source: asString(pickField(item, ['source', 'fonte', 'citation', 'citacao', 'trecho']), STUDY_LIMITS.source),
-  };
-}
-
-function normalizeQuizItem(item, index, errors) {
-  if (!item || typeof item !== 'object') {
-    errors.push(`quiz[${index}] não é um objeto.`);
-    return null;
-  }
-  const question = asString(pickField(item, ['question', 'pergunta']), STUDY_LIMITS.field);
-  const options = asStringArray(
-    pickField(item, ['options', 'alternativas', 'alternatives', 'opcoes', 'opções', 'choices']),
-    6,
-    500,
-  );
-  const correctRaw = pickField(item, [
-    'correct',
-    'correta',
-    'correctIndex',
-    'correct_answer',
-    'answerIndex',
-    'indice',
-    'índice',
-  ]);
-  const correct = Number(correctRaw);
-
-  let invalid = false;
-  if (!question) {
-    errors.push(`quiz[${index}] sem "question".`);
-    invalid = true;
-  }
-  if (options.length < 2) {
-    errors.push(`quiz[${index}] precisa de pelo menos 2 alternativas.`);
-    invalid = true;
-  }
-  if (!Number.isInteger(correct) || correct < 0 || correct >= options.length) {
-    errors.push(`quiz[${index}] com "correct" fora do intervalo.`);
-    invalid = true;
-  }
-  if (invalid) return null;
-
-  return {
-    question,
-    options,
-    correct,
-    explanation: asString(
-      pickField(item, ['explanation', 'justificativa', 'explicacao', 'explicação']),
-      STUDY_LIMITS.field,
-    ),
-    source: asString(pickField(item, ['source', 'fonte', 'citation', 'citacao', 'trecho']), STUDY_LIMITS.source),
+    source: asString(pickField(item, ['source', 'fonte', 'citation', 'citacao', 'trecho']), TRIAGE_LIMITS.source),
   };
 }
 
@@ -307,10 +256,10 @@ function normalizeGlossaryItem(item, index, errors) {
     errors.push(`glossary[${index}] não é um objeto.`);
     return null;
   }
-  const term = asString(pickField(item, ['term', 'termo']), STUDY_LIMITS.title);
+  const term = asString(pickField(item, ['term', 'termo']), TRIAGE_LIMITS.title);
   const definition = asString(
     pickField(item, ['definition', 'definicao', 'definição', 'meaning']),
-    STUDY_LIMITS.field,
+    TRIAGE_LIMITS.field,
   );
   if (!term || !definition) {
     errors.push(`glossary[${index}] sem "term"/"definition".`);
@@ -335,18 +284,18 @@ function normalizeItemList(raw, limit, normalizer, errors, label) {
 
 /**
  * Valida e normaliza a saída do serviço de texto.
- * Aceita somente as chaves do contrato (summary/topics/flashcards/quiz/glossary/gaps/warnings),
+ * Aceita somente as chaves do contrato (summary/intent/topics/flashcards/glossary/gaps/risks/draftReply/warnings),
  * mas também entende os equivalentes em português que o modelo possa devolver.
  *
  * @returns {{ok: boolean, value: object, errors: string[]}}
  */
-export function validateStudy(value) {
+export function validateTriage(value) {
   const errors = [];
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return { ok: false, value: emptyStudy(), errors: ['A resposta não é um objeto JSON.'] };
+    return { ok: false, value: emptyTriage(), errors: ['A resposta não é um objeto JSON.'] };
   }
 
-  const summary = asString(pickField(value, ['summary', 'resumo']), STUDY_LIMITS.summary);
+  const summary = asString(pickField(value, ['summary', 'resumo']), TRIAGE_LIMITS.summary);
   if (!summary) errors.push('summary ausente ou vazio.');
 
   const intent = pickEnum(
@@ -356,7 +305,7 @@ export function validateStudy(value) {
   );
   const intentEvidence = asString(
     pickField(value, ['intentEvidence', 'intent_evidence', 'evidencia_intencao']),
-    STUDY_LIMITS.evidence,
+    TRIAGE_LIMITS.evidence,
   );
   const senderTone = pickEnum(
     pickField(value, ['senderTone', 'sender_tone', 'tom']),
@@ -365,7 +314,7 @@ export function validateStudy(value) {
   );
   const toneEvidence = asString(
     pickField(value, ['toneEvidence', 'tone_evidence', 'evidencia_tom']),
-    STUDY_LIMITS.evidence,
+    TRIAGE_LIMITS.evidence,
   );
   const urgency = pickEnum(
     pickField(value, ['urgency', 'urgencia', 'urgência']),
@@ -374,30 +323,26 @@ export function validateStudy(value) {
   );
   const urgencyReason = asString(
     pickField(value, ['urgencyReason', 'urgency_reason', 'justificativa_urgencia']),
-    STUDY_LIMITS.field,
+    TRIAGE_LIMITS.field,
   );
 
   const topics = normalizeItemList(
     pickField(value, ['topics', 'topicos', 'tópicos']),
-    STUDY_LIMITS.topics,
+    TRIAGE_LIMITS.topics,
     normalizeTopic,
     errors,
     'topics',
   );
   const flashcards = normalizeItemList(
     pickField(value, ['flashcards', 'cards']),
-    STUDY_LIMITS.flashcards,
+    TRIAGE_LIMITS.flashcards,
     normalizeFlashcard,
     errors,
     'flashcards',
   );
-  const quizRaw = pickField(value, ['quiz', 'questions', 'perguntas']);
-  const quiz = Array.isArray(quizRaw)
-    ? normalizeItemList(quizRaw, STUDY_LIMITS.quiz, normalizeQuizItem, errors, 'quiz')
-    : [];
   const glossary = normalizeItemList(
     pickField(value, ['glossary', 'glossario', 'glossário']),
-    STUDY_LIMITS.glossary,
+    TRIAGE_LIMITS.glossary,
     normalizeGlossaryItem,
     errors,
     'glossary',
@@ -405,19 +350,19 @@ export function validateStudy(value) {
 
   const risksRaw = pickField(value, ['risks', 'riscos']);
   const risks = Array.isArray(risksRaw)
-    ? normalizeItemList(risksRaw, STUDY_LIMITS.risks, normalizeRisk, errors, 'risks')
+    ? normalizeItemList(risksRaw, TRIAGE_LIMITS.risks, normalizeRisk, errors, 'risks')
     : [];
   const gapsRaw = pickField(value, ['gaps', 'lacunas']);
-  const gaps = asStringArray(Array.isArray(gapsRaw) ? gapsRaw : [], STUDY_LIMITS.gaps, 400);
+  const gaps = asStringArray(Array.isArray(gapsRaw) ? gapsRaw : [], TRIAGE_LIMITS.gaps, 400);
   const warningsRaw = pickField(value, ['warnings', 'avisos']);
-  const warnings = asStringArray(Array.isArray(warningsRaw) ? warningsRaw : [], STUDY_LIMITS.warnings, 400);
+  const warnings = asStringArray(Array.isArray(warningsRaw) ? warningsRaw : [], TRIAGE_LIMITS.warnings, 400);
   const draftReply = asString(
     pickField(value, ['draftReply', 'draft_reply', 'rascunho', 'resposta']),
-    STUDY_LIMITS.draftReply,
+    TRIAGE_LIMITS.draftReply,
   );
   if (!draftReply) errors.push('draftReply ausente ou vazio.');
 
-  const study = {
+  const triage = {
     summary,
     intent,
     intentEvidence,
@@ -427,7 +372,6 @@ export function validateStudy(value) {
     urgencyReason,
     topics,
     flashcards,
-    quiz,
     glossary,
     gaps,
     risks,
@@ -439,7 +383,7 @@ export function validateStudy(value) {
     errors.push('Resposta sem conteúdo de triagem aproveitável.');
   }
 
-  return { ok: errors.length === 0, value: study, errors };
+  return { ok: errors.length === 0, value: triage, errors };
 }
 
 // ---------------------------------------------------------------- formatação

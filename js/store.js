@@ -35,7 +35,7 @@ function getStorage(kind) {
   try {
     const storage = globalThis[name];
     if (!storage) return memory[kind];
-    const probe = '__estudoAtivo_probe__';
+    const probe = '__ecomail_probe__';
     storage.setItem(probe, '1');
     storage.removeItem(probe);
     return storage;

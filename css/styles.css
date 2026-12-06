@@ -1,4 +1,4 @@
-/* EstudoAtivo — estilos base, layout responsivo e estados de UI. */
+/* EcoMail Triagem — estilos base, layout responsivo e estados de UI. */
 
 :root {
   --bg: #f3f5fa;
@@ -888,7 +888,7 @@ select {
   padding-top: 4px;
 }
 
-/* Conteúdo do estudo */
+/* Conteúdo da triagem */
 .study-card {
   border: 1px solid var(--border);
   border-radius: var(--radius-small);
@@ -927,58 +927,6 @@ select {
   font-size: 0.82rem;
   color: var(--muted);
   font-style: italic;
-}
-
-.flashcard-answer {
-  margin-top: 8px;
-  padding-top: 8px;
-  border-top: 1px dashed var(--border-strong);
-}
-
-.quiz-option {
-  display: flex;
-  gap: 10px;
-  align-items: flex-start;
-  padding: 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  margin-bottom: 6px;
-  cursor: pointer;
-  background: #ffffff;
-}
-
-.quiz-option input {
-  margin-top: 4px;
-  accent-color: var(--primary);
-  width: 18px;
-  height: 18px;
-}
-
-.quiz-option.is-correct {
-  border-color: #059669;
-  background: #ecfdf5;
-}
-
-.quiz-option.is-wrong {
-  border-color: var(--danger);
-  background: var(--danger-soft);
-}
-
-.quiz-item.is-locked .quiz-option {
-  cursor: default;
-}
-
-.quiz-feedback {
-  margin-top: 8px;
-  font-size: 0.88rem;
-}
-
-.quiz-feedback.is-ok {
-  color: var(--success);
-}
-
-.quiz-feedback.is-error {
-  color: var(--danger);
 }
 
 .glossary-list {

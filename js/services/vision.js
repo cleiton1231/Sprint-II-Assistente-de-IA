@@ -1,9 +1,9 @@
 // S1 — Visão (Google Gemini).
-// Entrada: foto do material. Saída: texto extraído, tópicos, qualidade, ilegíveis,
+// Entrada: print/foto do e-mail. Saída: texto extraído, tópicos, qualidade, ilegíveis,
 // flag de dados sensíveis e avisos, já normalizados para o contrato do app.
 //
-// Decisão registrada: quando o modelo preenche "erro_escopo" (imagem que não é material de
-// estudo), lançamos ServiceError com code "SAFETY", scope=true e uma mensagem explicando o
+// Decisão registrada: quando o modelo preenche "erro_escopo" (imagem que não é um e-mail ou
+// documento de atendimento), lançamos ServiceError com code "SAFETY", scope=true e uma mensagem explicando o
 // motivo. Assim a UI trata como recusa no mesmo caminho dos demais erros, sem inventar um
 // campo novo no contrato de retorno.
 
@@ -94,7 +94,7 @@ export async function analyzeImage({ file, apiKey, signal } = {}) {
     throw new ServiceError({
       service: SERVICE,
       code: 'UNSUPPORTED',
-      message: 'Nenhuma imagem foi enviada. Escolha uma foto do material.',
+      message: 'Nenhuma imagem foi enviada. Escolha o print do e-mail.',
     });
   }
 
@@ -173,7 +173,7 @@ export async function analyzeImage({ file, apiKey, signal } = {}) {
     throw new ServiceError({
       service: SERVICE,
       code: 'EMPTY',
-      message: 'A imagem não retornou texto. Tente uma foto mais nítida ou outro material.',
+      message: 'A imagem não retornou texto. Tente uma foto mais nítida ou outro print.',
     });
   }
 
@@ -247,7 +247,7 @@ export async function analyzeImage({ file, apiKey, signal } = {}) {
   }
   if (sensitive) {
     warnings.push(
-      'Possível dado pessoal detectado no material. Revise o texto e use a camada ética para mascarar antes de compartilhar.',
+      'Possível dado pessoal detectado no e-mail. Revise o texto e use a camada ética para mascarar antes de compartilhar.',
     );
   }
   if (finishReason === 'MAX_TOKENS') {

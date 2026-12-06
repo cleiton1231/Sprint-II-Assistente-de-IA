@@ -70,7 +70,7 @@ const IDS = {
   studyTabs: 'study-tabs',
   studySummary: 'tab-summary',
   studyFlashcards: 'tab-flashcards',
-  studyQuiz: 'tab-quiz',
+  studyDraft: 'tab-draft',
   studyGlossary: 'tab-glossary',
   studyGaps: 'tab-gaps',
   reviewCheck: 'review-check',
@@ -143,9 +143,9 @@ const dom = {};
 const state = {
   image: null,
   vision: null,
-  study: null,
-  studyMaterial: '',
-  answer: null,
+  triage: null,
+  triageMaterial: '',
+  adjustment: null,
   audio: null,
   transcript: '',
   recording: false,
@@ -596,7 +596,7 @@ function clearImage() {
 
 function resetAnalysis() {
   state.vision = null;
-  state.studyMaterial = '';
+  state.triageMaterial = '';
   if (dom.visionRefusal) {
     ui.clear(dom.visionRefusal);
     dom.visionRefusal.hidden = true;
@@ -610,7 +610,7 @@ function resetAnalysis() {
   if (dom.analysisIllegible) ui.clear(dom.analysisIllegible);
   setQualityChip('');
   updateCharCount();
-  resetStudy();
+  resetTriage();
   syncButtons();
 }
 
@@ -774,8 +774,8 @@ function applyVisionResult(result, durationMs) {
   else hideSensitiveAlert();
 
   state.vision = { ...result, text, topics, quality, illegible, warnings, durationMs };
-  state.studyMaterial = text;
-  resetStudy();
+  state.triageMaterial = text;
+  resetTriage();
   syncButtons();
 
   addHistory({
@@ -904,11 +904,11 @@ function updateCharCount() {
 }
 
 /* ------------------------------------------------------------------ */
-/* Estudo (texto)                                                      */
+/* Triagem (texto)                                                     */
 /* ------------------------------------------------------------------ */
 
-function resetStudy() {
-  state.study = null;
+function resetTriage() {
+  state.triage = null;
   if (dom.studyResult) dom.studyResult.hidden = true;
   if (dom.studyEmpty) dom.studyEmpty.hidden = false;
   if (dom.studyRefusal) {
@@ -916,22 +916,11 @@ function resetStudy() {
     dom.studyRefusal.hidden = true;
   }
   if (dom.reviewCheck) dom.reviewCheck.checked = false;
-  ui.resetStudy();
+  ui.resetTriage();
+  state.adjustment = null;
   ui.resetAnswer(dom.answerArea);
   syncExport();
 }
-
-function showStudyRefusal(category, scope) {
-  if (dom.studyResult) dom.studyResult.hidden = true;
-  if (dom.studyEmpty) dom.studyEmpty.hidden = true;
-  const refusal = REFUSALS[category] || REFUSALS.ILEGAL;
-  ui.renderRefusal(dom.studyRefusal, {
-    ...refusal,
-    reason: scope?.reason || '',
-    alternative: scope?.alternative || refusal.alternative
-  });
-}
-
 
 function applyEmailText(text, source = 'colado') {
   const value = clampText(String(text || '').trim(), CONFIG.limits.materialMaxChars);
@@ -1018,7 +1007,7 @@ async function handleGenerate() {
 
   const started = performance.now();
   try {
-    const study = await generateTriage({
+    const triage = await generateTriage({
       material: safeMaterial,
       tone: dom.toneSelect?.value || 'formal',
       apiKey,
@@ -1026,9 +1015,12 @@ async function handleGenerate() {
     });
     const durationMs = Math.round(performance.now() - started);
 
-    state.study = study;
-    state.studyMaterial = safeMaterial;
-    ui.renderStudy(study);
+    state.triage = triage;
+    state.triageMaterial = safeMaterial;
+    // Nova triagem = novo rascunho: o ajuste por voz anterior não vale mais.
+    state.adjustment = null;
+    ui.resetAnswer(dom.answerArea);
+    ui.renderTriage(triage);
     if (dom.studyEmpty) dom.studyEmpty.hidden = true;
     if (dom.studyRefusal) dom.studyRefusal.hidden = true;
     if (dom.studyResult) dom.studyResult.hidden = false;
@@ -1055,7 +1047,7 @@ async function handleGenerate() {
       status: 'success',
       title: 'Triagem gerada',
       inputPreview: redact(safeMaterial).slice(0, 200),
-      output: study,
+      output: triage,
       meta: {
         service: 'text',
         model: CONFIG.providers.groq.chatModel,
@@ -1426,6 +1418,8 @@ async function handleTranscribe() {
     ui.toast('Grave ou envie um áudio primeiro.', 'warning');
     return;
   }
+  // Todo envio de áudio ao Groq (gravação, upload ou exemplo) passa pelo consentimento.
+  if (!ensureConsent()) return;
 
   const apiKey = requireKey('groq', 'audio');
   if (!apiKey) return;
@@ -1617,8 +1611,21 @@ async function handleAsk() {
     return;
   }
 
+  // A instrução ajusta o rascunho existente: sem triagem não há o que ajustar.
+  const currentDraft = state.triage?.draftReply?.trim() || '';
+  if (!currentDraft) {
+    ui.setServiceStatus(dom.statusText, {
+      state: 'warning',
+      title: 'Sem rascunho para ajustar',
+      message: 'Gere a triagem (etapa 3) primeiro: a instrução por voz ajusta o rascunho de resposta, não cria um do zero.'
+    });
+    ui.scrollIntoView(dom.stepStudy);
+    return;
+  }
+
   const safe = await ensureSafeToSend([
     { label: 'E-mail', text: material },
+    { label: 'Rascunho atual', text: currentDraft },
     { label: 'Instrução', text: question }
   ]);
   if (safe === null) {
@@ -1637,48 +1644,63 @@ async function handleAsk() {
     });
     return;
   }
-  const [safeMaterial, safeQuestion] = safe;
+  const [safeMaterial, safeDraft, safeQuestion] = safe;
 
   const controller = new AbortController();
   setBusy('text', true);
   ui.setServiceStatus(dom.statusText, {
     state: 'loading',
-    title: 'Respondendo',
-    message: 'Consultando o material com o Groq…'
+    title: 'Ajustando o rascunho',
+    message: 'Enviando e-mail, rascunho e instrução ao Groq…'
   });
 
   const started = performance.now();
   try {
-    const answer = await applyInstruction({
+    const adjusted = await applyInstruction({
       material: safeMaterial,
+      draftReply: safeDraft,
       question: safeQuestion,
+      tone: dom.toneSelect?.value || 'formal',
       apiKey,
       signal: controller.signal
     });
     const durationMs = Math.round(performance.now() - started);
 
-    state.answer = answer;
-    ui.renderAnswer(answer, dom.answerArea);
+    // O rascunho ajustado substitui o atual no estado e na aba "Resposta".
+    // `instruction` guarda a instrução já mascarada (nunca o texto original sensível).
+    const adjustment = { ...adjusted, instruction: clampText(safeQuestion, 300) };
+    state.adjustment = adjustment;
+    state.triage = {
+      ...state.triage,
+      draftReply: adjusted.draftReply,
+      gaps: [...new Set([...(state.triage.gaps || []), ...adjusted.gaps])].slice(0, 12)
+    };
+    ui.renderTriage(state.triage, adjustment);
+    ui.renderAdjustment(adjustment, dom.answerArea);
+    // O novo rascunho exige nova revisão humana (libera cópia e exportação só depois).
+    if (dom.reviewCheck) dom.reviewCheck.checked = false;
+    syncExport();
+    ui.activateTab(dom.studyTabs, 'draft');
     ui.setServiceStatus(dom.statusText, {
       state: 'success',
-      title: 'Resposta pronta',
+      title: 'Rascunho ajustado pela instrução de voz',
       message:
-        answer?.grounded === false
-          ? 'O modelo não encontrou a resposta no e-mail. Confira a citação.'
-          : 'Confira a citação antes de usar a resposta.'
+        adjusted.grounded === false
+          ? 'O ajuste não foi totalmente sustentado pelo e-mail. Revise a citação e marque "Revisei" de novo.'
+          : 'Revise o novo rascunho na aba "Resposta" e marque "Revisei" de novo antes de copiar ou exportar.'
     });
     addAudit({
       service: 'text',
-      action: 'resposta fundamentada (texto)',
-      bytes: safeMaterial.length + safeQuestion.length,
+      action: 'ajuste do rascunho por instrução (texto)',
+      bytes: safeMaterial.length + safeDraft.length + safeQuestion.length,
       status: 'ok'
     });
     addHistory({
       type: 'answer',
       status: 'success',
-      title: 'Resposta / instrução',
+      title: 'Rascunho ajustado por instrução',
       inputPreview: redact(safeQuestion).slice(0, 200),
-      output: answer,
+      output: adjustment,
       meta: {
         service: 'text',
         model: CONFIG.providers.groq.chatModel,
@@ -1686,19 +1708,19 @@ async function handleAsk() {
       }
     });
     ui.scrollIntoView(dom.answerArea);
-    debugLog('resposta concluída', { durationMs, grounded: answer?.grounded });
+    debugLog('ajuste concluído', { durationMs, grounded: adjusted.grounded });
   } catch (error) {
     const info = describeError(error);
     addAudit({
       service: 'text',
-      action: 'resposta fundamentada (texto)',
-      bytes: safeMaterial.length + safeQuestion.length,
+      action: 'ajuste do rascunho por instrução (texto)',
+      bytes: safeMaterial.length + safeDraft.length + safeQuestion.length,
       status: 'erro'
     });
     addHistory({
       type: 'answer',
       status: 'error',
-      title: 'Falha ao responder',
+      title: 'Falha ao ajustar o rascunho',
       inputPreview: redact(safeQuestion).slice(0, 200),
       output: null,
       meta: {
@@ -1707,7 +1729,7 @@ async function handleAsk() {
         errorCode: info.code
       }
     });
-    showServiceError('text', error, handleAsk, 'Falha na resposta (Groq)');
+    showServiceError('text', error, handleAsk, 'Falha no ajuste do rascunho (Groq)');
   } finally {
     setBusy('text', false);
   }
@@ -1826,9 +1848,11 @@ function syncButtons() {
 }
 
 function syncExport() {
-  const enabled = Boolean(state.study) && Boolean(dom.reviewCheck?.checked);
+  const enabled = Boolean(state.triage) && Boolean(dom.reviewCheck?.checked);
   if (dom.exportMd) dom.exportMd.disabled = !enabled;
   if (dom.exportJson) dom.exportJson.disabled = !enabled;
+  // "Copiar rascunho" segue exatamente a mesma regra da exportação (revisão humana).
+  ui.setDraftCopyEnabled(enabled);
 }
 
 /* ------------------------------------------------------------------ */
@@ -1836,7 +1860,7 @@ function syncExport() {
 /* ------------------------------------------------------------------ */
 
 function handleExport(format) {
-  if (!state.study) {
+  if (!state.triage) {
     ui.toast('Gere a triagem antes de exportar.', 'warning');
     return;
   }
@@ -1848,15 +1872,15 @@ function handleExport(format) {
 
   const payload = {
     material: dom.extractedText?.value || '',
-    study: state.study,
-    answer: state.answer,
+    triage: state.triage,
+    adjustment: state.adjustment,
     createdAt: new Date().toISOString()
   };
 
   if (format === 'json') {
-    download(ui.exportFileName('json'), ui.buildStudyJson(payload), 'application/json');
+    download(ui.exportFileName('json'), ui.buildTriageJson(payload), 'application/json');
   } else {
-    download(ui.exportFileName('md'), ui.buildStudyMarkdown(payload), 'text/markdown');
+    download(ui.exportFileName('md'), ui.buildTriageMarkdown(payload), 'text/markdown');
   }
   ui.toast(`Exportação ${format.toUpperCase()} gerada.`, 'success');
 }
@@ -1912,7 +1936,7 @@ function resetWorkspace() {
   resetAudio();
   if (dom.transcript) dom.transcript.value = '';
   state.transcript = '';
-  state.answer = null;
+  state.adjustment = null;
   ui.resetAnswer(dom.answerArea);
   if (dom.consentCheck) dom.consentCheck.checked = false;
   ui.clearServiceStatus(dom.statusVision);

@@ -61,11 +61,13 @@ export const studyFixture = {
   warnings: ['O prazo e o valor do reembolso não constam no e-mail; não invente esses dados.'],
 };
 
+// Ajuste do rascunho pela instrução de voz (schema ADJUST_SCHEMA em js/prompts.js).
 export const answerFixture = {
-  answer:
-    'Olá, Mariana. O reembolso foi aprovado e o valor será devolvido em até cinco dias úteis. Registramos o pedido #4821 e o protocolo 99812. Qualquer dúvida, seguimos por este canal.\n\nAtenciosamente,\nEquipe EcoMail',
+  draftReply:
+    'Olá, Mariana.\n\nO reembolso foi aprovado e o valor será devolvido em até cinco dias úteis. Registramos o pedido #4821 e o protocolo 99812. Qualquer dúvida, seguimos por este canal.\n\nAtenciosamente,\nEquipe EcoMail',
   citation: 'Preciso do reembolso e gostaria de confirmar o prazo.',
   grounded: true,
+  gaps: ['O valor do reembolso não consta no e-mail.'],
   warnings: ['O prazo de cinco dias foi informado na instrução, não no e-mail original.'],
 };
 

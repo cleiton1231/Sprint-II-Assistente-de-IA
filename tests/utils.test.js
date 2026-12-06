@@ -9,10 +9,10 @@ import {
   formatDuration,
   normalizeQuality,
   safeJsonParse,
-  validateStudy,
+  validateTriage,
 } from '../js/utils.js';
 
-function validStudy() {
+function validTriage() {
   return {
     summary: 'Resumo do e-mail.',
     intent: 'reclamacao',
@@ -23,15 +23,6 @@ function validStudy() {
     urgencyReason: 'pedido de reembolso',
     topics: [{ title: 'Tópico', explanation: 'Explicação', source: 'trecho literal' }],
     flashcards: [{ question: 'Ação?', answer: 'Detalhe', source: 'trecho literal' }],
-    quiz: [
-      {
-        question: 'Qual é a correta?',
-        options: ['A', 'B', 'C', 'D'],
-        correct: 1,
-        explanation: 'Porque sim.',
-        source: 'trecho literal',
-      },
-    ],
     glossary: [{ term: 'Termo', definition: 'Definição' }],
     gaps: ['não consta no e-mail'],
     risks: [{ type: 'dados_sensiveis', description: 'Dado pessoal', evidence: 'trecho', severity: 'media' }],
@@ -92,10 +83,10 @@ test('safeJsonParse rejeita entrada não textual', () => {
   assert.equal(safeJsonParse(42).ok, false);
 });
 
-// ---------------------------------------------------------------- validateStudy
+// ---------------------------------------------------------------- validateTriage
 
-test('validateStudy aceita o estudo completo do contrato', () => {
-  const result = validateStudy(validStudy());
+test('validateTriage aceita a triagem completa do contrato', () => {
+  const result = validateTriage(validTriage());
   assert.equal(result.ok, true, result.errors.join('; '));
   assert.deepEqual(result.errors, []);
   assert.equal(result.value.topics[0].title, 'Tópico');
@@ -103,23 +94,14 @@ test('validateStudy aceita o estudo completo do contrato', () => {
   assert.equal(result.value.urgency, 'media');
   assert.equal(result.value.draftReply, 'Olá, [completar].');
   assert.equal(result.value.risks[0].severity, 'media');
-  assert.equal(result.value.quiz[0].correct, 1);
+  assert.equal('quiz' in result.value, false);
 });
 
-test('validateStudy aceita chaves equivalentes em português', () => {
-  const result = validateStudy({
+test('validateTriage aceita chaves equivalentes em português', () => {
+  const result = validateTriage({
     resumo: 'Resumo',
     topics: [{ titulo: 'T', explicacao: 'E', fonte: 'F' }],
     flashcards: [{ pergunta: 'P?', resposta: 'R', fonte: 'F' }],
-    quiz: [
-      {
-        pergunta: 'Q?',
-        alternativas: ['a', 'b', 'c', 'd'],
-        correta: 2,
-        justificativa: 'J',
-        fonte: 'F',
-      },
-    ],
     glossario: [{ termo: 'T', definicao: 'D' }],
     lacunas: ['nada'],
     riscos: [{ tipo: 'phishing', descricao: 'Link suspeito', evidencia: 'trecho', severidade: 'alta' }],
@@ -128,81 +110,62 @@ test('validateStudy aceita chaves equivalentes em português', () => {
   });
   assert.equal(result.ok, true, result.errors.join('; '));
   assert.equal(result.value.summary, 'Resumo');
-  assert.equal(result.value.quiz[0].correct, 2);
-  assert.equal(result.value.quiz[0].options.length, 4);
   assert.equal(result.value.draftReply, 'Olá, [completar].');
   assert.equal(result.value.risks[0].type, 'phishing');
 });
 
-test('validateStudy rejeita summary ausente', () => {
-  const study = validStudy();
-  delete study.summary;
-  const result = validateStudy(study);
+test('validateTriage rejeita summary ausente', () => {
+  const triage = validTriage();
+  delete triage.summary;
+  const result = validateTriage(triage);
   assert.equal(result.ok, false);
   assert.ok(result.errors.some((error) => /summary/i.test(error)));
   // Ainda devolve o que foi possível aproveitar.
   assert.equal(result.value.topics.length, 1);
 });
 
-test('validateStudy rejeita draftReply ausente', () => {
-  const study = validStudy();
-  delete study.draftReply;
-  const result = validateStudy(study);
+test('validateTriage rejeita draftReply ausente', () => {
+  const triage = validTriage();
+  delete triage.draftReply;
+  const result = validateTriage(triage);
   assert.equal(result.ok, false);
   assert.ok(result.errors.some((error) => /draftReply/i.test(error)));
 });
 
-test('validateStudy rejeita topics ausente', () => {
-  const study = validStudy();
-  delete study.topics;
-  const result = validateStudy(study);
+test('validateTriage rejeita topics ausente', () => {
+  const triage = validTriage();
+  delete triage.topics;
+  const result = validateTriage(triage);
   assert.equal(result.ok, false);
   assert.ok(result.errors.some((error) => /topics/i.test(error)));
   assert.deepEqual(result.value.topics, []);
 });
 
-test('validateStudy rejeita correct fora do intervalo', () => {
-  const study = validStudy();
-  study.quiz[0].correct = 9;
-  const result = validateStudy(study);
-  assert.equal(result.ok, false);
-  assert.ok(result.errors.some((error) => /correct/i.test(error)));
-  assert.equal(result.value.quiz.length, 0);
-});
-
-test('validateStudy rejeita correct negativo', () => {
-  const study = validStudy();
-  study.quiz[0].correct = -1;
-  const result = validateStudy(study);
-  assert.equal(result.ok, false);
-  assert.ok(result.errors.some((error) => /correct/i.test(error)));
-});
-
-test('validateStudy corta arrays enormes e sinaliza o limite', () => {
-  const study = validStudy();
-  study.topics = Array.from({ length: 40 }, (_, index) => ({
+test('validateTriage corta arrays enormes e sinaliza o limite', () => {
+  const triage = validTriage();
+  triage.topics = Array.from({ length: 40 }, (_, index) => ({
     title: `Tópico ${index}`,
     explanation: 'x',
     source: 'y',
   }));
-  const result = validateStudy(study);
+  const result = validateTriage(triage);
   assert.equal(result.ok, false);
   assert.ok(result.errors.some((error) => /limite/i.test(error)));
   assert.equal(result.value.topics.length, 12);
 });
 
-test('validateStudy rejeita entrada que não é objeto', () => {
-  assert.equal(validateStudy(null).ok, false);
-  assert.equal(validateStudy([]).ok, false);
-  assert.equal(validateStudy('texto').ok, false);
+test('validateTriage rejeita entrada que não é objeto', () => {
+  assert.equal(validateTriage(null).ok, false);
+  assert.equal(validateTriage([]).ok, false);
+  assert.equal(validateTriage('texto').ok, false);
 });
 
-test('validateStudy aceita quiz com correct vindo como string numérica', () => {
-  const study = validStudy();
-  study.quiz[0].correct = '2';
-  const result = validateStudy(study);
+test('validateTriage ignora o campo legado quiz (não faz parte do contrato)', () => {
+  const triage = validTriage();
+  triage.quiz = [{ question: 'Q?', options: ['a', 'b'], correct: 0 }];
+  const result = validateTriage(triage);
   assert.equal(result.ok, true, result.errors.join('; '));
-  assert.equal(result.value.quiz[0].correct, 2);
+  assert.equal('quiz' in result.value, false);
 });
 
 // ---------------------------------------------------------------- texto e formatação

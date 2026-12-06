@@ -33,16 +33,18 @@ export async function analyzeImage({ file, apiKey, signal }) => {
 }
 
 // js/services/text.js
-export async function generateStudy({ material, apiKey, signal }) => {
-  summary, topics: [{ title, explanation, source }],
-  flashcards: [{ question, answer, source }],
-  quiz: [{ question, options: string[], correct: number, explanation, source }],
-  glossary: [{ term, definition }],
-  gaps: string[], warnings: string[]
+export async function generateTriage({ material, tone, apiKey, signal }) => {
+  summary, intent, intentEvidence, senderTone, toneEvidence, urgency, urgencyReason,
+  topics: [{ title, explanation, source }],
+  flashcards: [{ question, answer, source }],   // ações recomendadas
+  glossary: [{ term, definition }],             // dados extraídos
+  gaps: string[], risks: [{ type, description, evidence, severity }],
+  draftReply: string, warnings: string[]
 }
 
-export async function answerQuestion({ material, question, apiKey, signal }) => {
-  answer, citation, grounded, warnings
+// Ajusta o rascunho atual conforme a instrução (digitada ou transcrita do áudio).
+export async function applyInstruction({ material, draftReply, question, tone, apiKey, signal }) => {
+  draftReply, citation, grounded, gaps: string[], warnings: string[]
 }
 
 // js/services/audio.js
@@ -67,7 +69,7 @@ Códigos: `NO_KEY`, `INVALID_KEY`, `RATE_LIMIT`, `TIMEOUT`, `NETWORK`, `PAYLOAD`
 export function downscaleImage(file, { maxSide, quality }) // Promise<{ blob, dataUrl, width, height }>
 export function blobToBase64(blob) // Promise<string> (sem prefixo data:)
 export function safeJsonParse(text) // { ok, value, error }
-export function validateStudy(value) // { ok, value, errors[] }
+export function validateTriage(value) // { ok, value, errors[] }
 export function formatBytes(bytes) // string
 export function formatDuration(seconds) // "mm:ss"
 export function download(filename, content, mime) // void

@@ -283,7 +283,7 @@ chave dele. Isso é explicado no modal de configuração.
 | S1 | Visão | Print/foto JPG/PNG/WebP; redimensionada para 1600 px; JPEG 0,85; sem EXIF | Gemini `gemini-2.5-flash` | Assunto, remetente, corpo, tópicos, qualidade, ilegíveis, avisos, flag de dados sensíveis | 10 MB; 60 s; `temperature` 0,1 |
 | S2 | Texto | E-mail (editado) + tom escolhido | Groq `llama-3.3-70b-versatile` | Resumo, intenção, tom do remetente, urgência, tópicos, ações, glossário, lacunas, riscos e rascunho | 30 mil caracteres; 45 s; `temperature` 0,2; `json_object` |
 | S3 | Áudio | Gravação de até 2 min ou arquivo | Groq `whisper-large-v3-turbo` | Transcrição em PT-BR editável, idioma, duração, avisos | 2 min; 25 MB; 60 s; `language=pt` |
-| S2' | Texto (instrução) | Instrução transcrita + e-mail + triagem + tom | Groq `llama-3.3-70b-versatile` | Rascunho ajustado, citações, lacunas e avisos | Resposta curta; sem inventar dado |
+| S2' | Texto (instrução) | Instrução transcrita + e-mail + triagem + tom | Groq `llama-3.3-70b-versatile` | Rascunho ajustado, citação, grounded, lacunas e avisos | Resposta curta; sem inventar dado |
 
 ### 11.1 Schemas esperados
 
@@ -327,12 +327,24 @@ chave dele. Isso é explicado no modal de configuração.
 **Instrução**
 
 ```json
-{ "draftReply": "string", "citacoes": ["trecho"], "lacunas": ["string"], "avisos": ["string"] }
+{
+  "draftReply": "rascunho completo já ajustado, com [completar] onde faltar dado",
+  "citation": "trecho literal do e-mail que sustenta o rascunho",
+  "grounded": true,
+  "gaps": ["dado ausente que virou [completar]"],
+  "warnings": ["string"]
+}
 ```
 
+Entrada do ajuste: instrução (digitada ou transcrita) + e-mail + rascunho atual + tom. O rascunho
+ajustado substitui o atual na aba “Resposta”, o “Revisei” é desmarcado e a cópia/exportação ficam
+bloqueadas até nova revisão humana. Se não houver triagem/rascunho, o app pede para gerar a triagem
+antes e não chama a IA. O serviço também aceita os nomes em português (`citacoes`, `lacunas`,
+`avisos`) como alternativa, mas o contrato é o acima.
+
 A UI valida o JSON antes de renderizar. Se a validação falhar, mostra o texto bruto em um bloco
-seguro e um aviso — nunca quebra a tela nem inventa campos. `quiz` pode vir vazio por
-compatibilidade.
+seguro e um aviso — nunca quebra a tela nem inventa campos. Campos desconhecidos (como o antigo
+`quiz`) são ignorados.
 
 ---
 

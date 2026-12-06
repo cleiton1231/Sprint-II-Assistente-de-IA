@@ -53,8 +53,8 @@ visão (print → texto), texto (triagem + rascunho) e áudio (instrução por v
 ```
 
 O código atual usa `summary`, `topics`, `flashcards`, `glossary`, `gaps`, `warnings`; os campos
-`intent`, `senderTone`, `urgency`, `risks` e `draftReply` são novos. `quiz` pode ser omitido
-(compatibilidade: `quiz: []`).
+`intent`, `senderTone`, `urgency`, `risks` e `draftReply` são novos. O campo `quiz` do protótipo
+anterior foi removido (se vier do modelo, é ignorado).
 
 ## Ética específica de e-mail
 

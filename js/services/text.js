@@ -1,21 +1,21 @@
 // S2 — Texto (Groq LLM).
 // Duas operações:
-//  - generateTriage: transforma o material extraído em resumo, tópicos, flashcards, quiz,
-//    glossário, lacunas e avisos (grounding obrigatório, com citação literal);
-//  - applyInstruction: responde uma instrução/pergunta (inclusive vinda do áudio) com base no e-mail,
-//    com citação e "grounded".
+//  - generateTriage: transforma o e-mail em resumo, classificação, ações, dados extraídos,
+//    riscos, lacunas, rascunho de resposta e avisos (grounding obrigatório, com citação literal);
+//  - applyInstruction: ajusta o rascunho atual conforme uma instrução (inclusive vinda do áudio),
+//    com base no e-mail, devolvendo o rascunho ajustado com citação, "grounded", lacunas e avisos.
 // JSON inválido é reparado uma vez; se ainda falhar, lança PARSE com o texto bruto em cause.
 
 import { CONFIG, ERROR_MESSAGES } from '../config.js';
 import {
-  ANSWER_SYSTEM_PROMPT,
-  STUDY_SYSTEM_PROMPT,
-  buildAnswerUserPrompt,
-  buildStudyRepairPrompt,
-  buildStudyUserPrompt,
+  ADJUST_SYSTEM_PROMPT,
+  TRIAGE_SYSTEM_PROMPT,
+  buildAdjustUserPrompt,
+  buildTriageRepairPrompt,
+  buildTriageUserPrompt,
 } from '../prompts.js';
 import { ServiceError, fetchJSON } from './http.js';
-import { clampText, safeJsonParse, validateStudy } from '../utils.js';
+import { clampText, safeJsonParse, validateTriage } from '../utils.js';
 
 const SERVICE = 'text';
 
@@ -107,19 +107,19 @@ async function chatCompletion({ apiKey, messages, signal, maxTokens, temperature
   return { content, finishReason: choice.finish_reason || '' };
 }
 
-function parseStudyContent(content) {
+function parseTriageContent(content) {
   const parsed = safeJsonParse(content);
-  if (!parsed.ok) return { ok: false, study: null, errors: ['JSON inválido.'] };
-  const validation = validateStudy(parsed.value);
-  return { ok: validation.ok, study: validation.value, errors: validation.errors };
+  if (!parsed.ok) return { ok: false, triage: null, errors: ['JSON inválido.'] };
+  const validation = validateTriage(parsed.value);
+  return { ok: validation.ok, triage: validation.value, errors: validation.errors };
 }
 
 /**
  * Gera a triagem e o rascunho de resposta fundamentados no e-mail.
  *
  * @param {{material: string, apiKey: string, signal?: AbortSignal}} params
- * @returns {Promise<{summary: string, topics: Array, flashcards: Array, quiz: Array,
- *   glossary: Array, gaps: string[], warnings: string[]}>}
+ * @returns {Promise<{summary: string, topics: Array, flashcards: Array, glossary: Array,
+ *   risks: Array, gaps: string[], draftReply: string, warnings: string[]}>}
  */
 export async function generateTriage({ material, tone = 'formal', apiKey, signal } = {}) {
   if (!apiKey) {
@@ -135,8 +135,8 @@ export async function generateTriage({ material, tone = 'formal', apiKey, signal
   }
 
   const messages = [
-    { role: 'system', content: STUDY_SYSTEM_PROMPT },
-    { role: 'user', content: buildStudyUserPrompt(text, tone) },
+    { role: 'system', content: TRIAGE_SYSTEM_PROMPT },
+    { role: 'user', content: buildTriageUserPrompt(text, tone) },
   ];
 
   const first = await chatCompletion({
@@ -147,7 +147,7 @@ export async function generateTriage({ material, tone = 'formal', apiKey, signal
     temperature: 0.2,
   });
 
-  let parsed = parseStudyContent(first.content);
+  let parsed = parseTriageContent(first.content);
   let repaired = false;
 
   // Reparo único: modelos às vezes devolvem JSON quase válido.
@@ -155,10 +155,10 @@ export async function generateTriage({ material, tone = 'formal', apiKey, signal
     const repair = await chatCompletion({
       apiKey,
       messages: [
-        { role: 'system', content: STUDY_SYSTEM_PROMPT },
+        { role: 'system', content: TRIAGE_SYSTEM_PROMPT },
         {
           role: 'user',
-          content: buildStudyRepairPrompt({
+          content: buildTriageRepairPrompt({
             material: text,
             previous: first.content,
             errors: parsed.errors,
@@ -170,7 +170,7 @@ export async function generateTriage({ material, tone = 'formal', apiKey, signal
       temperature: 0,
     });
     repaired = true;
-    parsed = parseStudyContent(repair.content);
+    parsed = parseTriageContent(repair.content);
     if (!parsed.ok) {
       throw new ServiceError({
         service: SERVICE,
@@ -184,56 +184,76 @@ export async function generateTriage({ material, tone = 'formal', apiKey, signal
       });
     }
     if (repair.finishReason === 'length') {
-      parsed.study.warnings.push('A resposta pode ter sido cortada pelo limite de tamanho. Revise o material.');
+      parsed.triage.warnings.push('A resposta pode ter sido cortada pelo limite de tamanho. Revise o material.');
     }
   }
 
   if (first.finishReason === 'length') {
-    parsed.study.warnings.push('A primeira resposta foi truncada pelo limite de tokens; o conteúdo pode estar incompleto.');
+    parsed.triage.warnings.push('A primeira resposta foi truncada pelo limite de tokens; o conteúdo pode estar incompleto.');
   }
   if (repaired) {
-    parsed.study.warnings.push('A resposta precisou ser corrigida automaticamente. Revise com atenção.');
+    parsed.triage.warnings.push('A resposta precisou ser corrigida automaticamente. Revise com atenção.');
   }
 
-  parsed.study.warnings = uniqueWarnings(parsed.study.warnings);
-  return parsed.study;
+  parsed.triage.warnings = uniqueWarnings(parsed.triage.warnings);
+  return parsed.triage;
 }
 
 /**
- * Responde uma pergunta do estudante com base no material.
+ * Ajusta o rascunho atual conforme a instrução (digitada ou transcrita do áudio).
  *
- * @param {{material: string, question: string, apiKey: string, signal?: AbortSignal}} params
- * @returns {Promise<{answer: string, citation: string, grounded: boolean, warnings: string[]}>}
+ * @param {{material: string, draftReply: string, question: string, tone?: string,
+ *   apiKey: string, signal?: AbortSignal}} params
+ * @returns {Promise<{draftReply: string, citation: string, grounded: boolean,
+ *   gaps: string[], warnings: string[]}>}
  */
-export async function applyInstruction({ material, question, tone = 'formal', apiKey, signal } = {}) {
+export async function applyInstruction({
+  material,
+  draftReply,
+  question,
+  tone = 'formal',
+  apiKey,
+  signal,
+} = {}) {
   if (!apiKey) {
     throw new ServiceError({ service: SERVICE, code: 'NO_KEY' });
   }
   const text = clampText(material, CONFIG.limits.materialMaxChars);
+  const currentDraft = clampText(draftReply, 6000);
   const ask = clampText(question, 2000);
   if (!text) {
     throw new ServiceError({
       service: SERVICE,
       code: 'EMPTY',
-      message: 'Analise uma imagem primeiro para ter material antes de perguntar.',
+      message: 'Envie o e-mail (texto ou print) antes de aplicar uma instrução.',
+    });
+  }
+  if (!currentDraft) {
+    throw new ServiceError({
+      service: SERVICE,
+      code: 'EMPTY',
+      message: 'Gere a triagem e o rascunho antes de aplicar uma instrução por voz.',
     });
   }
   if (!ask) {
     throw new ServiceError({
       service: SERVICE,
       code: 'EMPTY',
-      message: 'Digite ou grave uma pergunta antes de enviar.',
+      message: 'Digite ou grave uma instrução antes de enviar.',
     });
   }
 
   const { content, finishReason } = await chatCompletion({
     apiKey,
     messages: [
-      { role: 'system', content: ANSWER_SYSTEM_PROMPT },
-      { role: 'user', content: buildAnswerUserPrompt({ material: text, question: ask, tone }) },
+      { role: 'system', content: ADJUST_SYSTEM_PROMPT },
+      {
+        role: 'user',
+        content: buildAdjustUserPrompt({ material: text, draftReply: currentDraft, question: ask, tone }),
+      },
     ],
     signal,
-    maxTokens: 800,
+    maxTokens: 1500,
     temperature: 0.2,
   });
 
@@ -249,12 +269,13 @@ export async function applyInstruction({ material, question, tone = 'formal', ap
   }
 
   const result = parsed.value;
-  const answer = asString(pickField(result, ['answer', 'resposta']), 2000);
-  if (!answer) {
+  // Aceita aliases ("answer", "rascunho") por tolerância; o contrato oficial é draftReply.
+  const adjusted = asString(pickField(result, ['draftReply', 'rascunho', 'answer', 'resposta']), 6000);
+  if (!adjusted) {
     throw new ServiceError({
       service: SERVICE,
       code: 'EMPTY',
-      message: 'A resposta veio vazia. Tente reformular a pergunta.',
+      message: 'O rascunho ajustado veio vazio. Tente reformular a instrução.',
       cause: { raw: clampText(content, 2000) },
     });
   }
@@ -265,21 +286,22 @@ export async function applyInstruction({ material, question, tone = 'formal', ap
   );
   const groundedFlag = pickField(result, ['grounded', 'baseado_no_material', 'fundamentado']);
   let grounded = groundedFlag === true || groundedFlag === 'true';
+  const gaps = asStringArray(pickField(result, ['gaps', 'lacunas']), 10, 300);
   const warnings = asStringArray(pickField(result, ['warnings', 'avisos']), 10, 300);
 
-  // Sem citação não há como sustentar a resposta no material.
-  if (!citation) grounded = false;
-  if (/n[aã]o consta no material/i.test(answer)) grounded = false;
+  // Sem citação, ou com "não consta no e-mail", não há como sustentar o rascunho no e-mail.
+  if (!citation || /n[aã]o consta n[oa] (e-?mail|material)/i.test(citation) || /n[aã]o consta n[oa] (e-?mail|material)/i.test(adjusted)) {
+    grounded = false;
+  }
   if (!grounded && !warnings.length) {
-    warnings.push('A resposta não foi encontrada no material enviado. Trate como dúvida para revisar.');
+    warnings.push('O ajuste não foi totalmente sustentado pelo e-mail. Revise com atenção antes de usar.');
+  }
+  if (adjusted.trim() === currentDraft.trim()) {
+    warnings.push('O rascunho não mudou. A instrução pode não ter sido aplicável; confira os avisos.');
   }
   if (finishReason === 'length') {
     warnings.push('A resposta pode ter sido cortada pelo limite de tamanho.');
   }
 
-  return { answer, citation, grounded, warnings: uniqueWarnings(warnings) };
+  return { draftReply: adjusted, citation, grounded, gaps, warnings: uniqueWarnings(warnings) };
 }
-
-// Aliases históricos (compatibilidade com o contrato anterior).
-export const generateStudy = generateTriage;
-export const answerQuestion = applyInstruction;

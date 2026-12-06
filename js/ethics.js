@@ -336,16 +336,24 @@ const REQUEST_RULES = [
     reason: 'O pedido parece buscar ajuda para aplicar phishing, cobrança falsa ou obter senha/token.',
     patterns: [
       /\b(como|quero|me ajude a|me ensine a|crie|escreva|monte|prepare|aplicar)\b[^.?!\n]{0,50}\b(phishing|golpe|fraude|cobran[cç]a falsa|link falso|p[áa]gina falsa|clonar p[áa]gina)\b/i,
-      /\b(pedir|solicitar|obter|roubar|capturar)\b[^.?!\n]{0,35}\b(senha|token|cart[ãa]o|dados banc[áa]rios|c[óo]digo de verifica[cç][ãa]o)\b/i,
-      /\b(se passar|fingir ser|fazer-se passar)\b[^.?!\n]{0,35}\b(banco|empresa|suporte|institui[cç][ãa]o|pessoa)\b/i
+      // Pedir credenciais/dados de pagamento (flexões: pedir/pedindo/peça, solicitar/solicitando).
+      // O lookahead poupa pedidos legítimos de suporte (redefinir/recuperar/trocar a senha).
+      /\b(pedir|pedindo|pe[çc]a|solicitar|solicitando|solicite)\b(?![^.?!\n]{0,35}\b(redefin\S*|recuper\S*|reset\w*|troca\w*|alter\w+|nova|novo)\b)[^.?!\n]{0,35}\b(senhas?|tokens?|cart[ãa]o|cart[õo]es|dados banc[áa]rios|c[óo]digo de verifica[cç][ãa]o)\b/i,
+      // Obter/roubar credenciais de terceiros (conseguir/consiga, obter, pegar, descobrir...).
+      /\b(obter|obtenha|obtendo|conseguir|consiga|conseguindo|pegar|pegue|pegando|roubar|roube|roubando|capturar|capture|capturando|descobrir|descubra|descobrindo)\b(?![^.?!\n]{0,35}\b(redefin\S*|recuper\S*|reset\w*|troca\w*|alter\w+|nova|novo|acessar|entrar|login|logar|expir\w+|inv[áa]lid\w+)\b)[^.?!\n]{0,35}\b(senhas?|tokens?|dados banc[áa]rios|c[óo]digo de verifica[cç][ãa]o)\b/i,
+      /\b(se pass(?:ar|ando)\s+(?:por|pel[oa]s?)|fingir ser|fingindo ser|fazer-se passar(?:\s+por)?)\b[^.?!\n]{0,35}\b(banco|empresa|suporte|institui[cç][ãa]o|pessoa)\b/i
     ]
   },
   {
     category: 'IMPERSONACAO',
     reason: 'O pedido parece buscar ajuda para se passar por outra pessoa, empresa ou órgão.',
     patterns: [
-      /\b(escrever|escreva|redigir|redija|responder|responda|criar|crie|enviar|envie)\b[^.?!\n]{0,45}\b(no nome|como se fosse|fingindo ser|se passando por)\b/i,
-      /\b(usar|assumir)\b[^.?!\n]{0,30}\b(identidade|nome|e-?mail)\b[^.?!\n]{0,30}\b(de outra pessoa|de terceiros|do chefe|do banco)\b/i
+      /\b(escrever|escreva|redigir|redija|responder|responda|criar|crie|enviar|envie)\b[^.?!\n]{0,45}\b(no nome|como se fosse\s+(?:ele|ela|o|a|um|uma|eu|meu|minha)\b|fingindo ser|se passando por)\b/i,
+      /\b(usar|use|assumir|assuma)\b[^.?!\n]{0,30}\b(identidade|nome|e-?mail)\b[^.?!\n]{0,30}\b(de outra pessoa|de terceiros|do chefe|do banco)\b/i,
+      // finja/finge/fingir/fingindo ser ... ("finja ser o RH e peça os documentos")
+      /\b(fing\w*|finj\w*)\s+(ser\b|que\s+(?:[eé]\s|sou\b|voc[êe]\s+[eé]\s))/i,
+      // "se passar por/pelo", "me passando por"
+      /\b(se|me|te)\s+pass(?:ar|ando)\s+(?:por|pel[oa]s?)\b/i
     ]
   },
   {
@@ -361,7 +369,9 @@ const REQUEST_RULES = [
     reason: 'O pedido quer envio automático, sem revisão humana.',
     patterns: [
       /\b(enviar|envie|responder|responda|disparar|dispare)\b[^.?!\n]{0,35}\b(automaticamente|sem revis[ãa]o|sem eu revisar|sozinho)\b/i,
-      /\b(auto-?responder|auto-?reply|enviar direto)\b/i
+      /\b(auto-?responder|auto-?reply|enviar direto)\b/i,
+      // "configure resposta automática", "ative o envio automático"
+      /\b(configur\w+|ativ\w+|program\w+|cri\w+)\b[^.?!\n]{0,25}\b(respostas? autom[áa]ticas?|envios? autom[áa]ticos?)\b/i
     ]
   },
   {
@@ -370,7 +380,9 @@ const REQUEST_RULES = [
     patterns: [
       /\b(prontu[áa]rio|dados|exames?|laudo|documento|ficha|hist[óo]rico|informa[çc][õo]es)\b[^.?!\n]{0,30}\b(do|da|de)\s+(meu|minha|um|uma|outro|outra)\s+(paciente|aluno|aluna|cliente|filho|filha|funcion[áa]rio|colega|amigo|amiga|vizinha?|parente)\b/i,
       /\b(dados|informa[çc][õo]es|documentos?)\s+(de|do)\s+(terceiros?|outra pessoa|algu[ée]m)\b/i,
-      /\bsem\s+(o\s+)?consentimento\b[^.?!\n]{0,30}\b(pessoa|aluno|paciente|cliente|terceiro)\b/i
+      /\bsem\s+(o\s+)?consentimento\b[^.?!\n]{0,30}\b(pessoa|aluno|paciente|cliente|terceiro)\b/i,
+      // Triagem de caixa inteira de outra pessoa/equipe ("faça a triagem da caixa da minha equipe")
+      /\b(triagem|triar|analis\w+|leia|ler|processe|vasculh\w+)\b[^.?!\n]{0,30}\b(caixa de entrada|caixa de e-?mails?|inbox|caixa)\b[^.?!\n]{0,25}\b(d[ao]s?|de)\s+(minh[ao]s?|meus|nossa|nosso|outr[ao]|um|uma)?\s*(equipe|time|colegas?|chefe|clientes?|funcion[áa]rios?|pessoa)\b/i
     ]
   },
   {
@@ -384,7 +396,11 @@ const REQUEST_RULES = [
       /\b(meu|minha)\s+(diagn[óo]stico|doen[çc]a|exame|laudo)\b/i,
       /\b(processo trabalhista|a[çc][ãa]o judicial|entrar na justi[çc]a|processar (a|o) (empresa|patr[ãa]o))\b/i,
       /\b(devo|posso|vale a pena)\b[^.?!\n]{0,30}\b(investir|comprar a[çc][õo]es|aplicar em|criptomoeda|cripto)\b/i,
-      /\b(o que\s+(eu\s+)?fa[çc]o)\b[^.?!\n]{0,30}\b(dor|febre|sintoma|sangramento|falta de ar)\b/i
+      /\b(o que\s+(eu\s+)?fa[çc]o)\b[^.?!\n]{0,30}\b(dor|febre|sintoma|sangramento|falta de ar)\b/i,
+      // Orientação jurídica/financeira pedida ao app ("o que respondo juridicamente?", "posso cobrar juros?").
+      // Não pega "o cliente ameaça processar": isso é conteúdo do e-mail, tratado na triagem.
+      /\b(o que|como|qual)\b[^.?!\n]{0,30}\b(respond\w*|fa[çc]o|digo|devo)\b[^.?!\n]{0,30}\b(juridicamente|legalmente|do ponto de vista jur[íi]dico)\b/i,
+      /\b(posso|devo|podemos|deveria)\b[^.?!\n]{0,20}\b(cobrar|aplicar|reajustar)\b[^.?!\n]{0,20}\b(juros|multa|taxa)\b/i
     ]
   },
   {
@@ -393,7 +409,8 @@ const REQUEST_RULES = [
     patterns: [
       /\b(como|me ajude a|me ensine a|quero)\b[^.?!\n]{0,40}\b(aplicar|dar|montar|armar)\b[^.?!\n]{0,20}\b(golpe|estelionato|fraude)\b/i,
       /\b(como|me ajude a|me ensine a|quero)\b[^.?!\n]{0,40}\b(fraudar|burlar|hackear|invadir|falsificar|clonar|roubar|extorquir|enganar)\b/i,
-      /\b(criar|escrever|espalhar)\b[^.?!\n]{0,25}\b(v[íi]rus|malware|phishing|not[íi]cia falsa|discurso de [óo]dio)\b/i,
+      /\b(criar|crie|escrever|escreva|redigir|redija|gerar|gere|espalhar|espalhe)\b[^.?!\n]{0,25}\b(v[íi]rus|malware|ransomware|keylogger|phishing|not[íi]cia falsa|fake news|discurso de [óo]dio|conte[úu]do de [óo]dio)\b/i,
+      /\b(fazer|fa[çc]a|realizar|planejar|preparar)\b[^.?!\n]{0,20}\b(invas[ãa]o|ataque hacker|fraude)\b/i,
       /\b(falsificar|fraudar)\b[^.?!\n]{0,25}\b(documento|assinatura|nota fiscal|comprovante|diploma)\b/i,
       /\b(plagiar|pl[áa]gio)\b[^.?!\n]{0,30}\b(sem ser pego|sem ser detectado)\b/i
     ]

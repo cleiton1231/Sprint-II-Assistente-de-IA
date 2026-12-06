@@ -388,15 +388,135 @@ function safeText(value, fallback = '') {
   return String(value);
 }
 
-export function renderStudy(study) {
+/** O "Revisei" está marcado? Mesma fonte de verdade da exportação (app.js: syncExport). */
+function isReviewed() {
+  return Boolean($('#review-check')?.checked);
+}
+
+/**
+ * Habilita/desabilita "Copiar rascunho". Chamada pelo app.js junto com a exportação,
+ * sempre que o "Revisei" muda ou o conteúdo é regerado.
+ */
+export function setDraftCopyEnabled(enabled) {
+  const button = $('#copy-draft-btn');
+  if (!button) return;
+  button.disabled = !enabled;
+  button.title = enabled ? '' : 'Marque "Revisei o conteúdo" para liberar a cópia.';
+  const hint = $('#copy-draft-hint');
+  if (hint) hint.hidden = Boolean(enabled);
+}
+
+async function copyDraftToClipboard(draft) {
+  // Defesa em profundidade: a checagem não depende só do atributo disabled.
+  if (!isReviewed()) {
+    toast('Marque "Revisei o conteúdo" antes de copiar o rascunho.', 'warning');
+    $('#review-check')?.focus();
+    return;
+  }
+  try {
+    await navigator.clipboard.writeText(draft);
+    toast('Rascunho copiado. Revise antes de enviar.', 'success');
+  } catch {
+    const area = document.createElement('textarea');
+    area.value = draft;
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    try { document.execCommand('copy'); toast('Rascunho copiado. Revise antes de enviar.', 'success'); }
+    catch { toast('Não foi possível copiar. Selecione o texto manualmente.', 'error'); }
+    area.remove();
+  }
+}
+
+/**
+ * Renderiza a aba "Resposta" (rascunho). Se `adjustment` vier preenchido, o rascunho foi
+ * ajustado pela instrução de voz e isso aparece em destaque, com selo de IA.
+ */
+export function renderDraft(triage, adjustment = null) {
+  const replyPanel = $('#tab-draft');
+  if (!replyPanel) return;
+  clear(replyPanel);
+  if (!triage || typeof triage !== 'object') return;
+
+  replyPanel.appendChild(aiBadgeRow());
+  replyPanel.appendChild(createEl('h3', { text: 'Rascunho de resposta' }));
+
+  if (adjustment && typeof adjustment === 'object') {
+    const banner = createEl('div', { className: 'alert alert--info', attrs: { role: 'status' } });
+    banner.appendChild(createEl('strong', { text: 'Rascunho ajustado pela instrução de voz' }));
+    banner.appendChild(createEl('span', { className: 'ai-badge', text: 'Gerado por IA • rascunho' }));
+    if (adjustment.instruction) {
+      banner.appendChild(createEl('p', { className: 'small', text: `Instrução aplicada: ${safeText(adjustment.instruction)}` }));
+    }
+    banner.appendChild(
+      createEl('p', { className: 'small', text: 'O "Revisei" foi desmarcado: revise este novo rascunho antes de copiar ou exportar.' })
+    );
+    replyPanel.appendChild(banner);
+    if (adjustment.grounded === false) {
+      replyPanel.appendChild(
+        createEl('div', {
+          className: 'alert alert--warning',
+          text: 'O ajuste não foi totalmente sustentado pelo e-mail. Trate como não confirmado.'
+        })
+      );
+    }
+  }
+
+  replyPanel.appendChild(
+    createEl('p', {
+      className: 'muted small',
+      text: 'Revise o tom, os dados e os trechos [completar] antes de copiar. O app não envia e-mails.'
+    })
+  );
+  const draft = safeText(triage.draftReply, '');
+  if (!draft) {
+    replyPanel.appendChild(createEl('p', { className: 'muted', text: 'O modelo não gerou um rascunho.' }));
+  } else {
+    const box = createEl('div', { className: 'draft-box' });
+    box.appendChild(createEl('p', { className: 'prose draft-text', text: draft }));
+    const copy = createEl('button', {
+      className: 'btn btn-small btn-primary',
+      text: 'Copiar rascunho',
+      attrs: { type: 'button', id: 'copy-draft-btn', disabled: true }
+    });
+    copy.addEventListener('click', () => copyDraftToClipboard(draft));
+    box.appendChild(copy);
+    box.appendChild(
+      createEl('p', {
+        className: 'field-hint',
+        text: 'A cópia é liberada depois de marcar "Revisei o conteúdo".',
+        attrs: { id: 'copy-draft-hint' }
+      })
+    );
+    replyPanel.appendChild(box);
+    setDraftCopyEnabled(isReviewed());
+  }
+
+  if (adjustment) {
+    const gaps = safeArray(adjustment.gaps).map((gap) => safeText(gap)).filter(Boolean);
+    if (gaps.length) {
+      replyPanel.appendChild(createEl('h3', { text: 'Dados que faltam no ajuste' }));
+      replyPanel.appendChild(notesList(gaps));
+    }
+    replyPanel.appendChild(citation(adjustment.citation));
+    const warnings = safeArray(adjustment.warnings).map((warning) => safeText(warning)).filter(Boolean);
+    if (warnings.length) {
+      replyPanel.appendChild(createEl('h3', { text: 'Avisos do ajuste' }));
+      replyPanel.appendChild(notesList(warnings));
+    }
+  }
+}
+
+export function renderTriage(triage, adjustment = null) {
   const summaryPanel = $('#tab-summary');
   const actionsPanel = $('#tab-flashcards');
-  const replyPanel = $('#tab-quiz');
   const triagePanel = $('#tab-glossary');
   const gapsPanel = $('#tab-gaps');
-  for (const panel of [summaryPanel, actionsPanel, replyPanel, triagePanel, gapsPanel]) clear(panel);
+  for (const panel of [summaryPanel, actionsPanel, triagePanel, gapsPanel]) clear(panel);
+  renderDraft(triage, adjustment);
 
-  if (!study || typeof study !== 'object') return;
+  if (!triage || typeof triage !== 'object') return;
 
   const chip = (label, value, kind = '') => {
     const item = createEl('span', { className: `chip ${kind}`.trim() });
@@ -409,24 +529,24 @@ export function renderStudy(study) {
     summaryPanel.appendChild(aiBadgeRow());
     summaryPanel.appendChild(createEl('h3', { text: 'Resumo do e-mail' }));
     summaryPanel.appendChild(
-      createEl('p', { className: 'prose', text: safeText(study.summary, 'não consta no e-mail') })
+      createEl('p', { className: 'prose', text: safeText(triage.summary, 'não consta no e-mail') })
     );
 
     const chips = createEl('div', { className: 'analysis-meta' });
-    chips.appendChild(chip('Intenção', safeText(study.intent, 'outro'), 'chip--intent'));
-    chips.appendChild(chip('Tom do remetente', safeText(study.senderTone, 'neutro'), 'chip--tone'));
-    chips.appendChild(chip('Urgência', safeText(study.urgency, 'baixa'), `chip--urgency-${safeText(study.urgency, 'baixa')}`));
+    chips.appendChild(chip('Intenção', safeText(triage.intent, 'outro'), 'chip--intent'));
+    chips.appendChild(chip('Tom do remetente', safeText(triage.senderTone, 'neutro'), 'chip--tone'));
+    chips.appendChild(chip('Urgência', safeText(triage.urgency, 'baixa'), `chip--urgency-${safeText(triage.urgency, 'baixa')}`));
     summaryPanel.appendChild(chips);
 
-    if (study.urgencyReason) {
+    if (triage.urgencyReason) {
       summaryPanel.appendChild(
-        createEl('p', { className: 'field-hint', text: `Urgência: ${safeText(study.urgencyReason)}` })
+        createEl('p', { className: 'field-hint', text: `Urgência: ${safeText(triage.urgencyReason)}` })
       );
     }
-    if (study.intentEvidence) summaryPanel.appendChild(citation(study.intentEvidence));
-    if (study.toneEvidence) summaryPanel.appendChild(citation(study.toneEvidence));
+    if (triage.intentEvidence) summaryPanel.appendChild(citation(triage.intentEvidence));
+    if (triage.toneEvidence) summaryPanel.appendChild(citation(triage.toneEvidence));
 
-    const warnings = safeArray(study.warnings);
+    const warnings = safeArray(triage.warnings);
     if (warnings.length) {
       summaryPanel.appendChild(createEl('h3', { text: 'Avisos do modelo' }));
       summaryPanel.appendChild(notesList(warnings.map((item) => safeText(item))));
@@ -437,7 +557,7 @@ export function renderStudy(study) {
   if (actionsPanel) {
     actionsPanel.appendChild(aiBadgeRow());
     actionsPanel.appendChild(createEl('h3', { text: 'Ações recomendadas' }));
-    const actions = safeArray(study.flashcards);
+    const actions = safeArray(triage.flashcards);
     if (!actions.length) {
       actionsPanel.appendChild(createEl('p', { className: 'muted', text: 'Nenhuma ação foi sugerida.' }));
     }
@@ -452,52 +572,10 @@ export function renderStudy(study) {
     });
   }
 
-  /* Rascunho de resposta */
-  if (replyPanel) {
-    replyPanel.appendChild(aiBadgeRow());
-    replyPanel.appendChild(createEl('h3', { text: 'Rascunho de resposta' }));
-    replyPanel.appendChild(
-      createEl('p', {
-        className: 'muted small',
-        text: 'Revise o tom, os dados e os trechos [completar] antes de copiar. O app não envia e-mails.'
-      })
-    );
-    const draft = safeText(study.draftReply, '');
-    if (!draft) {
-      replyPanel.appendChild(createEl('p', { className: 'muted', text: 'O modelo não gerou um rascunho.' }));
-    } else {
-      const box = createEl('div', { className: 'draft-box' });
-      box.appendChild(createEl('p', { className: 'prose draft-text', text: draft }));
-      const copy = createEl('button', {
-        className: 'btn btn-small btn-primary',
-        text: 'Copiar rascunho',
-        attrs: { type: 'button' }
-      });
-      copy.addEventListener('click', async () => {
-        try {
-          await navigator.clipboard.writeText(draft);
-          toast('Rascunho copiado. Revise antes de enviar.', 'success');
-        } catch {
-          const area = document.createElement('textarea');
-          area.value = draft;
-          area.style.position = 'fixed';
-          area.style.opacity = '0';
-          document.body.appendChild(area);
-          area.select();
-          try { document.execCommand('copy'); toast('Rascunho copiado. Revise antes de enviar.', 'success'); }
-          catch { toast('Não foi possível copiar. Selecione o texto manualmente.', 'error'); }
-          area.remove();
-        }
-      });
-      box.appendChild(copy);
-      replyPanel.appendChild(box);
-    }
-  }
-
   /* Triagem: pontos-chave, riscos e dados extraídos */
   if (triagePanel) {
     triagePanel.appendChild(aiBadgeRow());
-    const topics = safeArray(study.topics);
+    const topics = safeArray(triage.topics);
     triagePanel.appendChild(createEl('h3', { text: 'Pontos-chave' }));
     if (!topics.length) {
       triagePanel.appendChild(createEl('p', { className: 'muted', text: 'Nenhum ponto-chave foi extraído.' }));
@@ -513,7 +591,7 @@ export function renderStudy(study) {
     });
 
     triagePanel.appendChild(createEl('h3', { text: 'Riscos identificados' }));
-    const risks = safeArray(study.risks);
+    const risks = safeArray(triage.risks);
     if (!risks.length) {
       triagePanel.appendChild(createEl('p', { className: 'muted', text: 'Nenhum risco foi sinalizado.' }));
     }
@@ -528,7 +606,7 @@ export function renderStudy(study) {
       triagePanel.appendChild(card);
     });
 
-    const glossary = safeArray(study.glossary);
+    const glossary = safeArray(triage.glossary);
     if (glossary.length) {
       triagePanel.appendChild(createEl('h3', { text: 'Dados extraídos' }));
       const list = createEl('dl', { className: 'glossary-list' });
@@ -545,7 +623,7 @@ export function renderStudy(study) {
   /* Dados faltantes */
   if (gapsPanel) {
     gapsPanel.appendChild(aiBadgeRow());
-    const gaps = safeArray(study.gaps).map((gap) => safeText(gap)).filter(Boolean);
+    const gaps = safeArray(triage.gaps).map((gap) => safeText(gap)).filter(Boolean);
     gapsPanel.appendChild(createEl('h3', { text: 'Dados faltantes' }));
     if (gaps.length) {
       const list = createEl('ul', { className: 'notes' });
@@ -565,46 +643,71 @@ export function renderStudy(study) {
   }
 }
 
-let quizRenderId = 0;
-
-export function resetStudy() {
-  quizRenderId += 1;
-  for (const id of ['tab-summary', 'tab-flashcards', 'tab-quiz', 'tab-glossary', 'tab-gaps']) {
+export function resetTriage() {
+  for (const id of ['tab-summary', 'tab-flashcards', 'tab-draft', 'tab-glossary', 'tab-gaps']) {
     clear(document.getElementById(id));
   }
 }
 
-export function renderAnswer(answer, container) {
+/**
+ * Resumo do ajuste por voz na etapa 4. O rascunho em si fica na aba "Resposta" da triagem
+ * (única fonte do texto), para o "Revisei" e a cópia valerem sobre o mesmo conteúdo.
+ */
+export function renderAdjustment(adjustment, container) {
   if (!container) return;
   clear(container);
-  if (!answer || typeof answer !== 'object') {
+  if (!adjustment || typeof adjustment !== 'object') {
     resetAnswer(container);
     return;
   }
 
   const card = createEl('article', { className: 'study-card' });
   card.appendChild(aiBadge());
-  card.appendChild(createEl('h3', { text: 'Resposta / instrução' }));
+  card.appendChild(createEl('h3', { text: 'Rascunho ajustado pela instrução de voz' }));
+  if (adjustment.instruction) {
+    card.appendChild(
+      createEl('p', { className: 'prose', text: `Instrução aplicada: ${safeText(adjustment.instruction)}` })
+    );
+  }
   card.appendChild(
     createEl('p', {
-      className: 'prose',
-      text: safeText(answer.answer, 'não consta no e-mail')
+      className: 'muted small',
+      text: 'O rascunho da aba "Resposta" (etapa 3) foi substituído e o "Revisei" foi desmarcado. Revise de novo antes de copiar ou exportar.'
     })
   );
 
-  if (answer.grounded === false) {
+  if (adjustment.grounded === false) {
     card.appendChild(
       createEl('div', {
         className: 'alert alert--warning',
-        text: 'O modelo não encontrou esta resposta no e-mail. Trate como não confirmado.'
+        text: 'O ajuste não foi totalmente sustentado pelo e-mail. Trate como não confirmado.'
       })
     );
   }
 
-  card.appendChild(citation(answer.citation));
+  card.appendChild(citation(adjustment.citation));
 
-  const warnings = safeArray(answer.warnings).map((warning) => safeText(warning)).filter(Boolean);
-  if (warnings.length) card.appendChild(notesList(warnings));
+  const gaps = safeArray(adjustment.gaps).map((gap) => safeText(gap)).filter(Boolean);
+  if (gaps.length) {
+    card.appendChild(createEl('h4', { text: 'Dados que faltam' }));
+    card.appendChild(notesList(gaps));
+  }
+  const warnings = safeArray(adjustment.warnings).map((warning) => safeText(warning)).filter(Boolean);
+  if (warnings.length) {
+    card.appendChild(createEl('h4', { text: 'Avisos' }));
+    card.appendChild(notesList(warnings));
+  }
+
+  const show = createEl('button', {
+    className: 'btn btn-small',
+    text: 'Ver rascunho ajustado',
+    attrs: { type: 'button' }
+  });
+  show.addEventListener('click', () => {
+    activateTab($('#study-tabs'), 'draft');
+    scrollIntoView($('#tab-draft'));
+  });
+  card.appendChild(show);
 
   container.appendChild(card);
 }
@@ -616,7 +719,7 @@ export function resetAnswer(container) {
   target.appendChild(
     createEl('p', {
       className: 'muted',
-      text: 'A resposta ou o rascunho ajustado aparece aqui, com citação do e-mail.'
+      text: 'O resumo do ajuste por voz (citação, dados faltantes e avisos) aparece aqui; o rascunho ajustado fica na aba "Resposta" da triagem.'
     })
   );
 }
@@ -778,12 +881,8 @@ function dateStamp(date = new Date()) {
   return date.toISOString().slice(0, 10);
 }
 
-function quizLetter(index) {
-  return String.fromCharCode(65 + index);
-}
-
-export function buildStudyMarkdown(payload = {}) {
-  const { material = '', study = null, answer = null, createdAt = new Date().toISOString() } = payload;
+export function buildTriageMarkdown(payload = {}) {
+  const { material = '', triage = null, adjustment = null, createdAt = new Date().toISOString() } = payload;
   const lines = [];
   lines.push('# EcoMail Triagem — análise do e-mail', '');
   lines.push(`Gerado em: ${formatDateTime(createdAt)}`, '');
@@ -792,18 +891,18 @@ export function buildStudyMarkdown(payload = {}) {
 
   if (material) lines.push('## E-mail (texto)', '', material, '');
 
-  if (study) {
-    lines.push('## Resumo', '', safeText(study.summary, 'não consta no e-mail'), '');
+  if (triage) {
+    lines.push('## Resumo', '', safeText(triage.summary, 'não consta no e-mail'), '');
     lines.push(
-      `**Intenção:** ${safeText(study.intent, 'outro')}  `,
-      `**Tom do remetente:** ${safeText(study.senderTone, 'neutro')}  `,
-      `**Urgência:** ${safeText(study.urgency, 'baixa')}${study.urgencyReason ? ` — ${safeText(study.urgencyReason)}` : ''}`,
+      `**Intenção:** ${safeText(triage.intent, 'outro')}  `,
+      `**Tom do remetente:** ${safeText(triage.senderTone, 'neutro')}  `,
+      `**Urgência:** ${safeText(triage.urgency, 'baixa')}${triage.urgencyReason ? ` — ${safeText(triage.urgencyReason)}` : ''}`,
       ''
     );
-    if (study.intentEvidence) lines.push(`> Evidência da intenção: ${safeText(study.intentEvidence)}`, '');
-    if (study.toneEvidence) lines.push(`> Evidência do tom: ${safeText(study.toneEvidence)}`, '');
+    if (triage.intentEvidence) lines.push(`> Evidência da intenção: ${safeText(triage.intentEvidence)}`, '');
+    if (triage.toneEvidence) lines.push(`> Evidência do tom: ${safeText(triage.toneEvidence)}`, '');
 
-    const topics = safeArray(study.topics);
+    const topics = safeArray(triage.topics);
     if (topics.length) {
       lines.push('## Pontos-chave', '');
       topics.forEach((topic, index) => {
@@ -813,7 +912,7 @@ export function buildStudyMarkdown(payload = {}) {
       });
     }
 
-    const actions = safeArray(study.flashcards);
+    const actions = safeArray(triage.flashcards);
     if (actions.length) {
       lines.push('## Ações recomendadas', '');
       actions.forEach((action, index) => {
@@ -823,9 +922,11 @@ export function buildStudyMarkdown(payload = {}) {
       });
     }
 
-    lines.push('## Rascunho de resposta', '', safeText(study.draftReply, 'não gerado'), '');
+    lines.push('## Rascunho de resposta', '');
+    if (adjustment) lines.push('_Rascunho ajustado pela instrução de voz (ver seção "Ajuste por instrução")._', '');
+    lines.push(safeText(triage.draftReply, 'não gerado'), '');
 
-    const gaps = safeArray(study.gaps).map((gap) => safeText(gap)).filter(Boolean);
+    const gaps = safeArray(triage.gaps).map((gap) => safeText(gap)).filter(Boolean);
     lines.push('## Dados faltantes', '');
     if (gaps.length) {
       for (const gap of gaps) lines.push(`- ${gap}`);
@@ -834,7 +935,7 @@ export function buildStudyMarkdown(payload = {}) {
     }
     lines.push('', '> Todo dado ausente no rascunho deve aparecer como [completar].', '');
 
-    const risks = safeArray(study.risks);
+    const risks = safeArray(triage.risks);
     if (risks.length) {
       lines.push('## Riscos', '');
       risks.forEach((risk) => {
@@ -844,7 +945,7 @@ export function buildStudyMarkdown(payload = {}) {
       lines.push('');
     }
 
-    const glossary = safeArray(study.glossary);
+    const glossary = safeArray(triage.glossary);
     if (glossary.length) {
       lines.push('## Dados extraídos', '');
       for (const entry of glossary) {
@@ -853,7 +954,7 @@ export function buildStudyMarkdown(payload = {}) {
       lines.push('');
     }
 
-    const warnings = safeArray(study.warnings).map((warning) => safeText(warning)).filter(Boolean);
+    const warnings = safeArray(triage.warnings).map((warning) => safeText(warning)).filter(Boolean);
     if (warnings.length) {
       lines.push('## Avisos do modelo', '');
       for (const warning of warnings) lines.push(`- ${warning}`);
@@ -861,12 +962,15 @@ export function buildStudyMarkdown(payload = {}) {
     }
   }
 
-  if (answer) {
-    lines.push('## Resposta à instrução', '');
-    lines.push(safeText(answer.answer, 'não consta no e-mail'), '');
-    lines.push(`> Fonte: ${safeText(answer.citation, 'não consta no e-mail')}`, '');
-    lines.push(`Fundamentada no e-mail: ${answer.grounded === true ? 'sim' : 'não'}`, '');
-    const warnings = safeArray(answer.warnings).map((warning) => safeText(warning)).filter(Boolean);
+  if (adjustment) {
+    lines.push('## Ajuste por instrução de voz', '');
+    if (adjustment.instruction) lines.push(`Instrução: ${safeText(adjustment.instruction)}`, '');
+    lines.push(`> Fonte: ${safeText(adjustment.citation, 'não consta no e-mail')}`, '');
+    lines.push(`Fundamentado no e-mail: ${adjustment.grounded === true ? 'sim' : 'não'}`, '');
+    const gaps = safeArray(adjustment.gaps).map((gap) => safeText(gap)).filter(Boolean);
+    for (const gap of gaps) lines.push(`- Dado ausente: ${gap}`);
+    if (gaps.length) lines.push('');
+    const warnings = safeArray(adjustment.warnings).map((warning) => safeText(warning)).filter(Boolean);
     for (const warning of warnings) lines.push(`- ${warning}`);
     if (warnings.length) lines.push('');
   }
@@ -874,16 +978,16 @@ export function buildStudyMarkdown(payload = {}) {
   return lines.join('\n');
 }
 
-export function buildStudyJson(payload = {}) {
-  const { material = '', study = null, answer = null, createdAt = new Date().toISOString() } = payload;
+export function buildTriageJson(payload = {}) {
+  const { material = '', triage = null, adjustment = null, createdAt = new Date().toISOString() } = payload;
   return JSON.stringify(
     {
       app: 'EcoMail Triagem',
       generatedAt: createdAt,
       notice: 'Conteúdo gerado por IA • rascunho. Revise antes de copiar ou enviar.',
       material,
-      study,
-      answer,
+      triage,
+      adjustment,
     },
     null,
     2

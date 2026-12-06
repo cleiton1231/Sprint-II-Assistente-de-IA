@@ -49,7 +49,7 @@ backend, não guarda a mídia enviada e não envia e-mail por conta própria.
 | **O que faz** | Recebe o texto de um e-mail, classifica intenção/tom/urgência, resume e gera rascunho de resposta no tom escolhido | Responde dúvidas **sobre o projeto EcoMail** com um LLM e calcula métricas de resposta | Opera sobre um **e-mail recebido**: lê texto ou print, faz triagem, sinaliza riscos e gera/ajusta o rascunho |
 | **Entrada** | Texto do e-mail | Pergunta sobre o projeto | Texto do e-mail, print/foto e instrução falada |
 | **Serviços de IA** | Um LLM (app no-code) | Um LLM com fallback entre modelos | **Visão (Gemini) + texto (Groq) + áudio (Groq Whisper)** |
-| **Saída** | Classificação + resumo + rascunho | Resposta em texto + painel de métricas | Triagem estruturada + riscos + lacunas + rascunho + resposta à instrução |
+| **Saída** | Classificação + resumo + rascunho | Resposta em texto + painel de métricas | Triagem estruturada + riscos + lacunas + rascunho + rascunho ajustado pela instrução |
 | **Ética** | Rascunho e `[completar]` | Contexto do projeto, sem dados de usuário | Scanner de dados sensíveis, recusas de phishing/impersonação/spam/automação, revisão antes de copiar/exportar |
 | **Canal** | App no-code | Página HTML/JS única | Aplicação web estática, sem backend |
 | **Limite principal** | Dependia de colar o texto; não lia print nem voz | Não operava sobre um e-mail real | Ainda depende de o usuário revisar; não envia, não acessa caixa de entrada |
@@ -106,9 +106,9 @@ S2 — services/text.js
     // "material" é o texto do e-mail já extraído/editado.
     -> { summary, intent, intentEvidence, senderTone, toneEvidence, urgency,
          urgencyReason, topics, flashcards, glossary, gaps, risks, draftReply, warnings }
-  applyInstruction({ material, question, tone, apiKey, signal })
-    // "question" é a instrução/pergunta (digitada ou transcrita do áudio).
-    -> { answer, citation, grounded, warnings }
+  applyInstruction({ material, draftReply, question, tone, apiKey, signal })
+    // "draftReply" é o rascunho atual; "question" é a instrução (digitada ou transcrita do áudio).
+    -> { draftReply, citation, grounded, gaps, warnings }   // rascunho ajustado
 
 S3 — services/audio.js
   transcribeAudio({ blob, apiKey, signal })
@@ -141,8 +141,23 @@ Todos lançam um `ServiceError` normalizado com `code` (`NO_KEY`, `INVALID_KEY`,
 ```
 
 O cliente valida o JSON antes de renderizar. Se a validação falhar, mostra o texto bruto em um
-bloco seguro e um aviso — nunca quebra a tela nem inventa campos. `quiz` pode vir vazio por
-compatibilidade com a versão anterior.
+bloco seguro e um aviso — nunca quebra a tela nem inventa campos. Campos desconhecidos (como o
+antigo `quiz`, de uma versão anterior do protótipo) são ignorados.
+
+### Schema do ajuste por instrução
+
+```json
+{
+  "draftReply": "rascunho completo já ajustado, com [completar] onde faltar dado",
+  "citation": "trecho literal do e-mail que sustenta o rascunho",
+  "grounded": true,
+  "gaps": ["dado ausente que virou [completar]"],
+  "warnings": ["string"]
+}
+```
+
+O rascunho ajustado substitui o rascunho atual na aba “Resposta”, o “Revisei” é desmarcado e a
+cópia/exportação ficam bloqueadas até uma nova revisão humana.
 
 ---
 
@@ -363,7 +378,7 @@ node --test "tests/**/*.test.js"
 
 Cobrem, no mínimo: `scanSensitive` (CPF, CNPJ, cartão com Luhn, e-mail, telefone, RG, senha,
 token, texto limpo), `redact` (máscara e idempotência), `classifyRequest` (categorias de recusa e
-um falso positivo documentado), `validateStudy`/validação da triagem (JSON válido/inválido e
+um falso positivo documentado), `validateTriage`/validação da triagem (JSON válido/inválido e
 campos fora do intervalo) e `safeJsonParse` (JSON com markdown ao redor, vazio e inválido).
 
 ### 11.2 Ferramentas de verificação

@@ -81,7 +81,7 @@
           <input type="checkbox" id="consent-check">
           <span>
             Confirmo que tenho base legítima para usar este e-mail e que removi dados de terceiros desnecessários.
-            Entendo que a imagem será enviada ao Google Gemini e o texto ao Groq (veja o painel de transparência).
+            Entendo que a imagem será enviada ao Google Gemini e que o texto e o áudio (gravado ou enviado em arquivo, inclusive o de exemplo) serão enviados ao Groq (veja o painel de transparência).
           </span>
         </label>
 
@@ -172,14 +172,14 @@
           <div class="tabs" id="study-tabs" role="tablist" aria-label="Seções da triagem">
             <button type="button" class="tab is-active" role="tab" id="tab-btn-summary" aria-controls="tab-summary" aria-selected="true" data-tab="summary">Resumo</button>
             <button type="button" class="tab" role="tab" id="tab-btn-flashcards" aria-controls="tab-flashcards" aria-selected="false" tabindex="-1" data-tab="flashcards">Ações</button>
-            <button type="button" class="tab" role="tab" id="tab-btn-quiz" aria-controls="tab-quiz" aria-selected="false" tabindex="-1" data-tab="quiz">Resposta</button>
+            <button type="button" class="tab" role="tab" id="tab-btn-draft" aria-controls="tab-draft" aria-selected="false" tabindex="-1" data-tab="draft">Resposta</button>
             <button type="button" class="tab" role="tab" id="tab-btn-glossary" aria-controls="tab-glossary" aria-selected="false" tabindex="-1" data-tab="glossary">Triagem</button>
             <button type="button" class="tab" role="tab" id="tab-btn-gaps" aria-controls="tab-gaps" aria-selected="false" tabindex="-1" data-tab="gaps">Faltantes</button>
           </div>
 
           <div id="tab-summary" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-summary"></div>
           <div id="tab-flashcards" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-flashcards" hidden></div>
-          <div id="tab-quiz" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-quiz" hidden></div>
+          <div id="tab-draft" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-draft" hidden></div>
           <div id="tab-glossary" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-glossary" hidden></div>
           <div id="tab-gaps" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-gaps" hidden></div>
 
@@ -202,7 +202,7 @@
           <span class="step-number" aria-hidden="true">4</span>
           <div>
             <h2 id="step-audio-title">Instrução por voz</h2>
-            <p class="step-subtitle">Grave ou envie uma instrução. O áudio é transcrito e usado para ajustar a resposta com base no e-mail.</p>
+            <p class="step-subtitle">Grave ou envie uma instrução. O áudio é transcrito e usado para ajustar o rascunho de resposta (etapa 3) com base no e-mail. Gere a triagem antes.</p>
           </div>
         </div>
 
@@ -246,7 +246,7 @@
         </div>
 
         <div id="answer-area" class="answer" aria-live="polite">
-          <p class="muted" id="answer-empty">A resposta ou o rascunho ajustado aparece aqui, com citação do e-mail.</p>
+          <p class="muted" id="answer-empty">O resumo do ajuste por voz (citação, dados faltantes e avisos) aparece aqui; o rascunho ajustado fica na aba "Resposta" da triagem.</p>
         </div>
       </section>
 

@@ -69,7 +69,7 @@ export const ERROR_MESSAGES = Object.freeze({
   TIMEOUT: 'O serviço demorou demais. Tente novamente com uma imagem ou áudio menor.',
   NETWORK: 'Sem conexão com o serviço. Verifique sua internet e tente novamente.',
   PAYLOAD: 'Arquivo grande demais. Reduza a imagem (máx. 10 MB) ou o áudio (máx. 2 min).',
-  SAFETY: 'O provedor bloqueou este conteúdo. Reformule o pedido ou use outro material.',
+  SAFETY: 'O provedor bloqueou este conteúdo. Reformule o pedido ou use outro e-mail.',
   EMPTY: 'O serviço não retornou conteúdo. Tente novamente.',
   PARSE: 'A resposta veio em formato inesperado. Mostramos o texto bruto para revisão.',
   MIC_DENIED: 'Microfone bloqueado. Envie um arquivo de áudio ou libere a permissão.',

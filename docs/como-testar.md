@@ -304,7 +304,7 @@ Casos que devem existir:
 - `scanSensitive`: CPF, CNPJ, cartão válido/inválido (Luhn), e-mail, telefone, RG, senha, token e texto limpo.
 - `redact`: máscara correta, idempotência e texto normal preservado.
 - `classifyRequest`: pelo menos dois casos por categoria de e-mail e um falso positivo documentado.
-- `validateStudy`/validação da triagem: JSON válido, campos faltando, `severity`/`urgency` fora do enum e arrays enormes.
+- `validateTriage`/validação da triagem: JSON válido, campos faltando, `severity`/`urgency` fora do enum e arrays enormes.
 - `safeJsonParse`: JSON com markdown ao redor, vazio e inválido.
 
 Se `tests/` ainda não existir ou estiver incompleto, registre como pendência — não invente a

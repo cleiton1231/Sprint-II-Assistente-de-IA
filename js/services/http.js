@@ -61,7 +61,7 @@ export class ServiceError extends Error {
 }
 
 // Marca (símbolo) com metadados da resposta; não aparece em JSON.stringify nem na UI.
-export const RESPONSE_META = Symbol('estudoAtivo.responseMeta');
+export const RESPONSE_META = Symbol('ecomail.responseMeta');
 
 /** Lê os metadados anexados por fetchJSON (status, duração, tentativas). */
 export function getResponseMeta(value) {

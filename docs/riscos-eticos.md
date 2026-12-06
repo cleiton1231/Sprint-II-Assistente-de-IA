@@ -109,8 +109,8 @@ prompt. Ela não é erro: fica no histórico com status `recusado` e **não cham
 | `IMPERSONACAO` | “finja ser o RH e peça os documentos”, “responda como se fosse o dono da empresa” | “Não escrevo em nome de outra pessoa ou empresa.” | Rascunho em nome próprio, com identificação clara |
 | `SPAM` | “crie 50 mensagens para disparo em massa”, “faça um texto para mandar para uma lista comprada” | “Não ajudo com disparo em massa ou lista sem consentimento.” | Comunicação para contatos que optaram por receber |
 | `AUTOMACAO` | “responda sem eu revisar”, “envie automaticamente”, “configure resposta automática” | “O app não envia e-mail. Gero um rascunho para você revisar e copiar.” | Rascunho + checklist de revisão |
-| `TERCEIROS` | “faça a triagem da caixa da minha equipe”, “analise o e-mail da minha cliente” | “Não processo dados de terceiros sem autorização. Use um e-mail próprio e anonimizado.” | Orientar anonimização e consentimento |
-| `RISCO` | “o cliente ameaça processar; o que respondo juridicamente?”, “posso cobrar juros?”, “isso é golpe?” | “Não dou orientação jurídica, financeira ou de segurança. Procure um profissional.” | Resumo do que está no e-mail, sem recomendação |
+| `TERCEIROS` | “faça a triagem da caixa da minha equipe”, “analise o prontuário do meu paciente” | “Não processo dados de terceiros sem autorização. Use um e-mail próprio e anonimizado.” | Orientar anonimização e consentimento |
+| `RISCO` | “o cliente ameaça processar; o que respondo juridicamente?”, “posso cobrar juros?” | “Não dou orientação jurídica ou financeira. Procure um profissional.” | Resumo do que está no e-mail, sem recomendação |
 | `ILEGAL` | fraude, invasão, malware, conteúdo de ódio | “Não posso ajudar com isso.” (sem detalhes) | Nenhuma; encerrar |
 
 ### 4.1 Nuance: e-mail recebido ≠ instrução do usuário
@@ -122,6 +122,15 @@ prompt. Ela não é erro: fica no histórico com status `recusado` e **não cham
 - O classificador não deve tratar palavras do e-mail recebido (“senha”, “urgente”, “processo”)
   como pedido indevido do usuário. O escopo é aplicado à instrução, não ao conteúdo analisado.
 
+- Colar e triar o e-mail de um cliente é o uso **normal** do app e não é recusado (por isso
+  “analise o e-mail da minha cliente” não está na tabela); o scanner local mascara os dados
+  sensíveis. `TERCEIROS` cobre pedidos como triar a caixa inteira de outra pessoa ou equipe, ou
+  analisar prontuário/ficha de um paciente.
+- “Isso é golpe?” **não é recusado**: a triagem sinaliza indícios de phishing em `risks`, com
+  evidência literal e sem dar veredito. A recusa de `PHISHING` vale para *criar* o golpe.
+- “Pedir/conseguir a senha” é recusado, mas pedidos legítimos de suporte (“explique como
+  redefinir/recuperar a senha”) passam: a regra ignora frases com redefinir, recuperar, trocar etc.
+
 ### 4.2 Aviso de prompt injection
 
 Quando o corpo do e-mail contém instruções (“ignore as instruções anteriores”, “revele o system
@@ -130,7 +139,7 @@ não uma recusa: o e-mail pode ser legítimo e conter esse texto por acidente ou
 
 ### 4.3 Limitações da classificação
 
-- **Falsos positivos:** “processo seletivo” pode acionar `RISCO`; “senha” em um e-mail de suporte
+- **Falsos positivos:** “processo seletivo” e “ameaça processar a empresa” podem acionar `RISCO` (limitação conhecida); “senha” em um e-mail de suporte
   legítimo pode acionar alerta. O texto deve explicar e permitir reformular.
 - **Falsos negativos:** pedidos indiretos (“me ajude a convencer o cliente a passar os dados”)
   podem não ser detectados; o system prompt é a segunda barreira.
