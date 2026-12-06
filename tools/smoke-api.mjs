@@ -7,7 +7,7 @@
 // Lê GROQ_API_KEY/GEMINI_API_KEY do ambiente ou de chaves-teste.txt na raiz do projeto.
 // NUNCA imprime o valor das chaves. Para economizar tokens, faz apenas:
 //   - GET /models em cada provedor (testProvider);
-//   - uma chamada curta de texto na Groq ("responda ok", max_tokens 5).
+//   - uma chamada curta de texto na Groq ("responda ok", max_tokens 64).
 // Visão e áudio ficam de fora de propósito (custam mais e exigem arquivos binários);
 // teste-os pela interface do app.
 
@@ -129,7 +129,8 @@ async function main() {
         body: JSON.stringify({
           model: CONFIG.providers.groq.chatModel,
           messages: [{ role: 'user', content: 'Responda apenas: ok' }],
-          max_tokens: 5,
+          max_tokens: 64,
+          reasoning_effort: 'low',
           temperature: 0,
         }),
         timeoutMs: 20000,

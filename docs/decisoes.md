@@ -107,7 +107,7 @@
 - **Data:** 2026-12-04
 - **Status:** aceita
 - **Contexto:** era preciso escolher provedores com free tier, chamada direta do navegador e bons modelos para cada modalidade.
-- **Decisão:** Groq para `llama-3.3-70b-versatile` (texto) e `whisper-large-v3-turbo` (áudio); Google Gemini para `gemini-2.5-flash` (visão). IDs centralizados em `js/config.js`.
+- **Decisão:** Groq para `openai/gpt-oss-120b` (texto) e `whisper-large-v3-turbo` (áudio); Google Gemini para `gemini-3.5-flash-lite` (visão). IDs centralizados em `js/config.js`.
 - **Alternativas descartadas:**
   - Um único provedor para tudo: reduziria a diversidade de tipos e poderia limitar a qualidade da visão ou do áudio.
   - Modelos locais no navegador: tamanho, download e desempenho inviáveis para o prazo e para celular.

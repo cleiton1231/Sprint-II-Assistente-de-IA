@@ -280,10 +280,10 @@ chave dele. Isso é explicado no modal de configuração.
 
 | # | Tipo | Entrada | Serviço / modelo | Saída para o usuário | Limites |
 |---|---|---|---|---|---|
-| S1 | Visão | Print/foto JPG/PNG/WebP; redimensionada para 1600 px; JPEG 0,85; sem EXIF | Gemini `gemini-2.5-flash` | Assunto, remetente, corpo, tópicos, qualidade, ilegíveis, avisos, flag de dados sensíveis | 10 MB; 60 s; `temperature` 0,1 |
-| S2 | Texto | E-mail (editado) + tom escolhido | Groq `llama-3.3-70b-versatile` | Resumo, intenção, tom do remetente, urgência, tópicos, ações, glossário, lacunas, riscos e rascunho | 30 mil caracteres; 45 s; `temperature` 0,2; `json_object` |
+| S1 | Visão | Print/foto JPG/PNG/WebP; redimensionada para 1600 px; JPEG 0,85; sem EXIF | Gemini `gemini-3.5-flash-lite` | Assunto, remetente, corpo, tópicos, qualidade, ilegíveis, avisos, flag de dados sensíveis | 10 MB; 60 s; `temperature` 0,1 |
+| S2 | Texto | E-mail (editado) + tom escolhido | Groq `openai/gpt-oss-120b` | Resumo, intenção, tom do remetente, urgência, tópicos, ações, glossário, lacunas, riscos e rascunho | 30 mil caracteres; 45 s; `temperature` 0,2; `json_object` |
 | S3 | Áudio | Gravação de até 2 min ou arquivo | Groq `whisper-large-v3-turbo` | Transcrição em PT-BR editável, idioma, duração, avisos | 2 min; 25 MB; 60 s; `language=pt` |
-| S2' | Texto (instrução) | Instrução transcrita + e-mail + triagem + tom | Groq `llama-3.3-70b-versatile` | Rascunho ajustado, citação, grounded, lacunas e avisos | Resposta curta; sem inventar dado |
+| S2' | Texto (instrução) | Instrução transcrita + e-mail + triagem + tom | Groq `openai/gpt-oss-120b` | Rascunho ajustado, citação, grounded, lacunas e avisos | Resposta curta; sem inventar dado |
 
 ### 11.1 Schemas esperados
 
@@ -358,8 +358,8 @@ flowchart LR
   O --> V["services/vision.js"]
   O --> T["services/text.js"]
   O --> A["services/audio.js"]
-  V -->|"print redimensionado"| G["Google Gemini<br/>gemini-2.5-flash"]
-  T -->|"e-mail + tom + instrução"| Q["Groq<br/>llama-3.3-70b-versatile"]
+  V -->|"print redimensionado"| G["Google Gemini<br/>gemini-3.5-flash-lite"]
+  T -->|"e-mail + tom + instrução"| Q["Groq<br/>openai/gpt-oss-120b"]
   A -->|"áudio"| W["Groq Whisper<br/>whisper-large-v3-turbo"]
   O --> S[("sessionStorage<br/>chaves")]
   O --> H[("localStorage<br/>histórico + auditoria")]

@@ -44,7 +44,7 @@ async function mockApis(context) {
     if (mock.fail === 'text429' && url.includes('/chat/completions')) {
       return json(route, { error: { message: 'rate limit' } }, 429, { 'retry-after': '2' });
     }
-    if (url.endsWith('/models')) return json(route, { object: 'list', data: [{ id: 'llama-3.3-70b-versatile' }] });
+    if (url.endsWith('/models')) return json(route, { object: 'list', data: [{ id: 'openai/gpt-oss-120b' }] });
     if (url.includes('/audio/transcriptions')) return json(route, { text: transcriptFixture.text, language: 'pt' });
     if (url.includes('/chat/completions')) {
       return json(route, { choices: [{ message: { role: 'assistant', content: JSON.stringify(studyFixture) }, finish_reason: 'stop' }] });
@@ -59,7 +59,7 @@ async function mockApis(context) {
     if (mock.fail === 'vision401' && url.includes(':generateContent')) {
       return json(route, { error: { message: 'API key not valid' } }, 401);
     }
-    if (url.endsWith('/models')) return json(route, { models: [{ name: 'models/gemini-2.5-flash' }] });
+    if (url.endsWith('/models')) return json(route, { models: [{ name: 'models/gemini-3.5-flash-lite' }] });
     if (url.includes(':generateContent')) {
       return json(route, { candidates: [{ content: { parts: [{ text: JSON.stringify(visionFixture) }] }, finishReason: 'STOP' }] });
     }

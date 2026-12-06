@@ -68,7 +68,7 @@ async function mockApis(context) {
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     const url = req.url();
     if (url.endsWith('/models')) {
-      return json(route, { object: 'list', data: [{ id: 'llama-3.3-70b-versatile' }, { id: 'whisper-large-v3-turbo' }] });
+      return json(route, { object: 'list', data: [{ id: 'openai/gpt-oss-120b' }, { id: 'whisper-large-v3-turbo' }] });
     }
     if (url.includes('/audio/transcriptions')) {
       return json(route, { text: transcriptFixture.text, language: 'pt' });
@@ -89,7 +89,7 @@ async function mockApis(context) {
     const req = route.request();
     if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
     const url = req.url();
-    if (url.endsWith('/models')) return json(route, { models: [{ name: 'models/gemini-2.5-flash' }] });
+    if (url.endsWith('/models')) return json(route, { models: [{ name: 'models/gemini-3.5-flash-lite' }] });
     if (url.includes(':generateContent')) {
       return json(route, {
         candidates: [{ content: { parts: [{ text: JSON.stringify(visionFixture) }] }, finishReason: 'STOP' }],

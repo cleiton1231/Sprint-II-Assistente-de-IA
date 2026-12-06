@@ -82,8 +82,8 @@ serviços.
 
 | # | Tipo | Provedor | Modelo (em `js/config.js`) | O que faz no fluxo | Chave |
 |---|---|---|---|---|---|
-| **S1** | Visão computacional (imagem → texto) | Google Gemini | `gemini-2.5-flash` | Lê o print/foto do e-mail e devolve assunto, remetente, corpo, qualidade, ilegíveis e flag de dados sensíveis | `GEMINI_API_KEY` |
-| **S2** | LLM de texto | Groq | `llama-3.3-70b-versatile` | Gera a triagem estruturada e o rascunho; numa segunda chamada, aplica a instrução de voz | `GROQ_API_KEY` |
+| **S1** | Visão computacional (imagem → texto) | Google Gemini | `gemini-3.5-flash-lite` | Lê o print/foto do e-mail e devolve assunto, remetente, corpo, qualidade, ilegíveis e flag de dados sensíveis | `GEMINI_API_KEY` |
+| **S2** | LLM de texto | Groq | `openai/gpt-oss-120b` | Gera a triagem estruturada e o rascunho; numa segunda chamada, aplica a instrução de voz | `GROQ_API_KEY` |
 | **S3** | Áudio / STT (fala → texto) | Groq | `whisper-large-v3-turbo` | Transcreve a instrução falada em português para alimentar o S2 | `GROQ_API_KEY` |
 
 **Por que esses provedores:** os dois oferecem camada gratuita para testes, endpoints compatíveis

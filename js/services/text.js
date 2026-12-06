@@ -77,6 +77,7 @@ async function chatCompletion({ apiKey, messages, signal, maxTokens, temperature
       messages,
       temperature,
       max_tokens: maxTokens,
+      reasoning_effort: 'low',
       response_format: { type: 'json_object' },
     }),
     timeoutMs: CONFIG.limits.textTimeoutMs,

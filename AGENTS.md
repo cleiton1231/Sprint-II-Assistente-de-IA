@@ -216,8 +216,8 @@ e completo" e não invente uma evolução falsa.
 
 | # | Tipo | Provedor | Modelo inicial | Uso no fluxo | Chave |
 |---|---|---|---|---|---|
-| S1 | Visão computacional | Google Gemini | `gemini-2.5-flash` | Ler a foto do material | `GEMINI_API_KEY` |
-| S2 | LLM de texto | Groq | `llama-3.3-70b-versatile` | Gerar estudo e responder dúvidas | `GROQ_API_KEY` |
+| S1 | Visão computacional | Google Gemini | `gemini-3.5-flash-lite` | Ler a foto do material | `GEMINI_API_KEY` |
+| S2 | LLM de texto | Groq | `openai/gpt-oss-120b` | Gerar estudo e responder dúvidas | `GROQ_API_KEY` |
 | S3 | Áudio (STT) | Groq | `whisper-large-v3-turbo` | Transcrever pergunta falada | `GROQ_API_KEY` |
 
 **Antes de codar:** validar os nomes dos modelos com a chave real:
