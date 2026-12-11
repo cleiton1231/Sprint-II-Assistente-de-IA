@@ -1,131 +1,250 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta
-      name="description"
-      content="Assistente de IA do projeto EcoMail — Sprint II"
-    />
-    <title>EcoMail — Assistente de IA</title>
-    <link rel="stylesheet" href="styles.css" />
-  </head>
-  <body>
-    <header class="cabecalho">
-      <div>
-        <p class="etiqueta">Sprint II · Assistente de IA</p>
-        <h1>EcoMail</h1>
-        <p class="subtitulo">
-          Tire dúvidas sobre o sistema EcoMail, criado na Sprint I. O assistente
-          responde apenas sobre este projeto.
-        </p>
-      </div>
-      <button id="btnNovaConversa" class="botao secundario" type="button">
-        Nova conversa
-      </button>
-    </header>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="TextAI: assistente de IA para revisar e aprimorar textos de qualquer área.">
+  <meta name="color-scheme" content="light dark">
+  <title>TextAI — revisão de textos com IA</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%233b4fc4'/%3E%3Ctext x='16' y='22' font-size='17' font-family='sans-serif' font-weight='700' text-anchor='middle' fill='white'%3ETA%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <a class="pular" href="#principal">Pular para o conteúdo</a>
 
-    <main class="layout">
-      <section class="coluna-assistente" aria-labelledby="titulo-assistente">
-        <h2 id="titulo-assistente" class="titulo-secao">Assistente</h2>
+  <!-- Faixa fixa de transparência -->
+  <div class="faixa-ia" role="note">
+    <p>
+      <strong>Resultados gerados por IA (Google Gemini).</strong>
+      Podem conter erros. Revise antes de usar.
+      <button type="button" class="link" id="btn-como-funciona">Como funciona / limites</button>
+    </p>
+  </div>
 
-        <div class="cartao configuracao">
-          <div class="campo">
-            <label for="selectProvedor">Provedor de IA</label>
-            <select id="selectProvedor"></select>
-          </div>
+  <header class="topo">
+    <h1>TextAI</h1>
+    <p>Assistente de IA para revisar e aprimorar textos de qualquer área.</p>
+  </header>
 
-          <div class="campo">
-            <label for="selectModelo">Modelo</label>
-            <select id="selectModelo"></select>
-          </div>
+  <noscript><p class="erro">Este aplicativo precisa de JavaScript ativado.</p></noscript>
 
-          <div class="campo campo-largo">
-            <label for="inputChave">Chave da API</label>
-            <div class="linha-chave">
-              <input
-                id="inputChave"
-                type="password"
-                placeholder="Cole sua chave aqui"
-                autocomplete="off"
-                spellcheck="false"
-                aria-describedby="ajudaChave"
-              />
-              <button id="btnSalvarChave" class="botao secundario" type="button">
-                Salvar
-              </button>
-            </div>
-            <p id="ajudaChave" class="ajuda"></p>
-          </div>
-        </div>
+  <main id="principal">
 
-        <form id="formPergunta" class="cartao">
-          <label for="inputPergunta">Sua pergunta</label>
-          <textarea
-            id="inputPergunta"
-            rows="4"
-            maxlength="500"
-            placeholder="Ex.: Quem é o público-alvo? Como funciona a classificação? O sistema inventa prazos?"
-            aria-describedby="contadorCaracteres"
-          ></textarea>
-          <div class="acoes-formulario">
-            <span id="contadorCaracteres" class="contador">0/500</span>
-            <button id="btnEnviar" class="botao" type="submit">
-              Perguntar
-            </button>
-          </div>
-        </form>
-
-        <p id="status" class="status info" role="status" aria-live="polite"></p>
-
-        <article
-          id="resposta"
-          class="cartao resposta"
-          aria-labelledby="titulo-resposta"
-          hidden
-        >
-          <h3 id="titulo-resposta">Resposta do assistente</h3>
-          <p id="textoResposta"></p>
-        </article>
-
-        <section class="cartao" aria-labelledby="titulo-historico">
-          <div class="titulo-com-acao">
-            <h3 id="titulo-historico">Histórico da sessão</h3>
-            <span class="legenda">mais recente primeiro</span>
-          </div>
-          <div id="listaHistorico">
-            <p class="vazio">Nenhuma pergunta ainda.</p>
-          </div>
-        </section>
-      </section>
-
-      <aside class="coluna-metricas" aria-labelledby="titulo-metricas">
-        <div class="titulo-painel">
-          <h2 id="titulo-metricas">Painel de métricas</h2>
-          <p id="resumoSessao" class="resumo-sessao">
-            Sessão: 0 perguntas · 0 tokens reais
-          </p>
-        </div>
-
-        <div id="painelMetricas" class="grade-metricas">
-          <p class="vazio">As métricas aparecem após a primeira resposta.</p>
-        </div>
-
-        <p class="nota">
-          Métricas da última resposta. M1 usa <code>usage</code> ou
-          <code>usageMetadata</code>, conforme o provedor.
-        </p>
-      </aside>
-    </main>
-
-    <footer class="rodape">
-      <p>
-        Trabalho acadêmico — Sprint II. A chave da API não é gravada no código e
-        fica apenas nesta aba do navegador.
+    <!-- ========== 1. CONFIGURAÇÃO ========== -->
+    <section class="passo" aria-labelledby="t-config">
+      <h2 id="t-config"><span class="num">1</span> Configuração</h2>
+      <p class="ajuda">
+        Cole sua chave da API do Google Gemini. Ela fica só neste navegador e é enviada apenas ao Google;
+        não está escrita no código.
       </p>
-    </footer>
 
-    <script src="js/env.js"></script>
-    <script type="module" src="js/app.js"></script>
-  </body>
+      <div class="campo">
+        <label for="chave">Chave da API (Gemini)</label>
+        <div class="linha">
+          <input id="chave" type="password" autocomplete="off" spellcheck="false" placeholder="Cole sua chave aqui">
+          <button type="button" id="btn-testar-chave" class="secundario">Testar chave</button>
+        </div>
+        <label class="marcador">
+          <input type="checkbox" id="lembrar">
+          Lembrar nesta aba (sessionStorage; some ao fechar a aba)
+        </label>
+        <p id="status-chave" class="status" role="status" aria-live="polite"></p>
+      </div>
+
+      <details class="detalhes">
+        <summary>Modelos de IA (avançado)</summary>
+        <div class="grade-modelos">
+          <div class="campo">
+            <label for="modelo-texto">Análise de texto (LLM)</label>
+            <input id="modelo-texto" type="text" spellcheck="false">
+          </div>
+          <div class="campo">
+            <label for="modelo-visao">Foto → texto (visão/OCR)</label>
+            <input id="modelo-visao" type="text" spellcheck="false">
+          </div>
+          <div class="campo">
+            <label for="modelo-stt">Ditado (voz → texto)</label>
+            <input id="modelo-stt" type="text" spellcheck="false">
+          </div>
+          <div class="campo">
+            <label for="modelo-tts">Leitura em voz alta (texto → voz)</label>
+            <input id="modelo-tts" type="text" spellcheck="false">
+          </div>
+        </div>
+        <button type="button" id="btn-restaurar-modelos" class="secundario pequeno">Restaurar modelos padrão</button>
+      </details>
+    </section>
+
+    <!-- ========== 2. ENTRADA ========== -->
+    <section class="passo" aria-labelledby="t-entrada">
+      <h2 id="t-entrada"><span class="num">2</span> Entrada do texto</h2>
+
+      <div class="abas" role="tablist" aria-label="Forma de entrada">
+        <button type="button" role="tab" id="aba-digitar" aria-controls="painel-digitar" aria-selected="true">Digitar / colar</button>
+        <button type="button" role="tab" id="aba-foto" aria-controls="painel-foto" aria-selected="false" tabindex="-1">Foto (OCR)</button>
+        <button type="button" role="tab" id="aba-voz" aria-controls="painel-voz" aria-selected="false" tabindex="-1">Voz (ditado)</button>
+      </div>
+
+      <div role="tabpanel" id="painel-digitar" aria-labelledby="aba-digitar" class="painel">
+        <p class="ajuda">Digite ou cole o texto diretamente no editor abaixo.</p>
+      </div>
+
+      <div role="tabpanel" id="painel-foto" aria-labelledby="aba-foto" class="painel" hidden>
+        <p class="ajuda">Envie uma foto de texto impresso ou manuscrito (JPG, PNG ou WebP, até 4 MB). A IA transcreve e o resultado vai para o editor.</p>
+        <p class="aviso-envio" role="note">
+          <strong>Atenção:</strong> a imagem é enviada ao Google antes de qualquer verificação.
+          Não envie documentos de identidade, laudos ou dados de terceiros.
+        </p>
+        <label class="marcador">
+          <input type="checkbox" id="ciente-foto">
+          Entendi
+        </label>
+        <div class="campo">
+          <label for="arquivo-imagem">Imagem com texto</label>
+          <input id="arquivo-imagem" type="file" accept="image/jpeg,image/png,image/webp">
+        </div>
+        <img id="previa-imagem" class="previa" alt="Pré-visualização da imagem escolhida" hidden>
+        <button type="button" id="btn-ocr" class="primario" disabled>Transcrever imagem</button>
+        <p id="status-ocr" class="status" role="status" aria-live="polite"></p>
+        <p id="erro-ocr" class="erro" role="alert" hidden></p>
+      </div>
+
+      <div role="tabpanel" id="painel-voz" aria-labelledby="aba-voz" class="painel" hidden>
+        <p class="ajuda">Grave até 60 segundos ou envie um arquivo de áudio. A IA transcreve a fala e o resultado vai para o editor.</p>
+        <p class="aviso-envio" role="note">
+          <strong>Atenção:</strong> o áudio é enviado ao Google antes de qualquer verificação.
+          Não envie documentos de identidade, laudos ou dados de terceiros.
+        </p>
+        <label class="marcador">
+          <input type="checkbox" id="ciente-voz">
+          Entendi
+        </label>
+        <div class="linha quebra">
+          <button type="button" id="btn-gravar" class="secundario" disabled>Gravar</button>
+          <span id="tempo-gravacao" class="tempo" aria-hidden="true">0:00</span>
+        </div>
+        <div class="campo">
+          <label for="arquivo-audio">Ou envie um arquivo de áudio</label>
+          <input id="arquivo-audio" type="file" accept="audio/*">
+        </div>
+        <audio id="previa-audio" controls hidden></audio>
+        <button type="button" id="btn-transcrever" class="primario" disabled>Transcrever áudio</button>
+        <p id="status-voz" class="status" role="status" aria-live="polite"></p>
+        <p id="erro-voz" class="erro" role="alert" hidden></p>
+      </div>
+
+      <!-- Editor único: todas as entradas desembocam aqui -->
+      <div class="campo editor">
+        <label for="texto">Texto a revisar</label>
+        <textarea id="texto" rows="10" spellcheck="true" placeholder="Digite, cole ou transcreva o texto aqui…"></textarea>
+        <div class="linha entre">
+          <span id="contador" class="contador" aria-live="polite">0 / 8000</span>
+          <button type="button" id="btn-limpar" class="secundario pequeno">Limpar</button>
+        </div>
+        <p id="aviso-transcricao" class="aviso" hidden></p>
+      </div>
+
+      <div class="campo">
+        <label for="objetivo">Objetivo / contexto (opcional; também passa pela verificação de dados sensíveis)</label>
+        <input id="objetivo" type="text" maxlength="200" placeholder="Ex.: e-mail formal para um cliente; redação no estilo ENEM">
+      </div>
+
+      <button type="button" id="btn-analisar" class="primario grande">Analisar e revisar</button>
+      <p id="status-analise" class="status" role="status" aria-live="polite"></p>
+      <p id="erro-analise" class="erro" role="alert" hidden></p>
+    </section>
+
+    <!-- ========== 3. VERIFICAÇÃO ÉTICA LOCAL ========== -->
+    <section class="passo" id="passo-etica" aria-labelledby="t-etica" hidden>
+      <h2 id="t-etica"><span class="num">3</span> Verificação de dados sensíveis</h2>
+      <div id="alerta-dados" class="alerta" role="alert" tabindex="-1">
+        <p><strong>Encontramos dados que parecem pessoais ou sensíveis no texto:</strong></p>
+        <ul id="lista-dados"></ul>
+        <p>Se você enviar assim para análise, esses dados irão para o Google Gemini. Recomendamos mascará-los. Isso vale também para o campo Objetivo / contexto e para textos vindos de foto ou voz.</p>
+        <div class="linha quebra">
+          <button type="button" id="btn-mascarar" class="primario">Mascarar automaticamente e analisar</button>
+          <button type="button" id="btn-enviar-assim" class="secundario">Enviar mesmo assim</button>
+          <button type="button" id="btn-voltar" class="secundario">Voltar e editar</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 4. RESULTADO ========== -->
+    <section class="passo" id="passo-resultado" aria-labelledby="t-resultado" hidden>
+      <h2 id="t-resultado"><span class="num">4</span> Resultado da análise</h2>
+      <div id="resultado-conteudo"></div>
+
+      <div id="bloco-final" hidden>
+        <h3>Texto final (editável) <span class="selo">Gerado por IA</span></h3>
+        <p class="ajuda">Começa igual ao original. Use “Aceitar” nas sugestões acima para aplicar cada uma aqui, ou use a versão revisada completa.</p>
+        <label for="texto-final" class="sr-only">Texto final</label>
+        <textarea id="texto-final" rows="10"></textarea>
+        <div class="linha quebra">
+          <button type="button" id="btn-versao-revisada" class="secundario pequeno">Usar versão revisada completa</button>
+          <button type="button" id="btn-voltar-original" class="secundario pequeno">Voltar ao original</button>
+        </div>
+        <p class="ajuda">“Usar versão revisada completa” substitui tudo o que está no texto final, inclusive suas edições e as sugestões já aceitas.</p>
+        <p id="status-final" class="status" role="status" aria-live="polite"></p>
+
+        <div class="linha quebra">
+          <button type="button" id="btn-ouvir" class="secundario">Ouvir versão revisada (voz IA)</button>
+          <button type="button" id="btn-ouvir-navegador" class="secundario">Voz do navegador (não é IA da API)</button>
+          <button type="button" id="btn-parar-voz" class="secundario pequeno">Parar</button>
+        </div>
+        <p id="status-tts" class="status" role="status" aria-live="polite"></p>
+        <p id="erro-tts" class="erro" role="alert" hidden></p>
+        <audio id="audio-tts" controls hidden></audio>
+      </div>
+    </section>
+
+    <!-- ========== 5. REVISÃO HUMANA ========== -->
+    <section class="passo" id="passo-revisao" aria-labelledby="t-revisao" hidden>
+      <h2 id="t-revisao"><span class="num">5</span> Revisão humana obrigatória</h2>
+      <label class="marcador">
+        <input type="checkbox" id="confirmou-revisao">
+        Li e revisei o texto gerado pela IA e assumo a responsabilidade pelo uso.
+      </label>
+      <div class="linha quebra">
+        <button type="button" id="btn-copiar" class="primario" disabled>Copiar</button>
+        <button type="button" id="btn-baixar" class="secundario" disabled>Baixar .txt</button>
+      </div>
+      <p id="status-saida" class="status" role="status" aria-live="polite"></p>
+    </section>
+
+    <!-- ========== 6. HISTÓRICO ========== -->
+    <section class="passo" aria-labelledby="t-historico">
+      <h2 id="t-historico"><span class="num">6</span> Histórico da sessão</h2>
+      <p class="ajuda">Guardado apenas neste navegador (sessionStorage). Some ao fechar a aba.</p>
+      <ul id="lista-historico" class="historico"></ul>
+      <p id="historico-vazio" class="ajuda">Nenhuma análise nesta sessão ainda.</p>
+      <button type="button" id="btn-limpar-historico" class="secundario pequeno">Limpar todo o histórico</button>
+    </section>
+  </main>
+
+  <footer class="rodape">
+    <p>TextAI — projeto acadêmico (Sprint III). Conteúdo gerado por IA: sempre revise antes de usar.</p>
+  </footer>
+
+  <!-- Modal "Como funciona / limites" -->
+  <dialog id="modal-como" aria-labelledby="t-modal">
+    <h2 id="t-modal">Como funciona e limites</h2>
+    <h3>O que é enviado e para quem</h3>
+    <p>Texto, imagem ou áudio que você usar são enviados diretamente do seu navegador ao <strong>Google Gemini</strong>, com a chave que você informou. Não existe servidor do TextAI: nada passa por nós.</p>
+    <p><strong>Foto e áudio vão ao Google antes de qualquer verificação.</strong> A checagem local de dados sensíveis (CPF, e-mail, telefone etc.) roda sobre o texto e o campo Objetivo / contexto antes da análise, e também sobre o texto transcrito de uma foto ou áudio, mas só depois que a imagem ou o áudio já foram enviados. Por isso, não envie documentos de identidade, laudos ou dados de terceiros.</p>
+    <h3>O que não é armazenado</h3>
+    <p>O TextAI não grava seus dados em servidor. A chave (se você pedir) e o histórico ficam só no <code>sessionStorage</code> desta aba e desaparecem ao fechá-la. Veja os termos do Google sobre o uso dos dados enviados à API.</p>
+    <h3>Escopo</h3>
+    <p>O TextAI só <strong>revisa</strong> textos que você já escreveu. Ele recusa criar conteúdo do zero, golpes, falsificação de documentos, discurso de ódio, assédio e fraude acadêmica (como “faça minha prova”).</p>
+    <h3>Limitações conhecidas</h3>
+    <ul>
+      <li><strong>OCR:</strong> manuscritos, fotos tremidas ou com pouca luz geram mais erros. Sempre confira a transcrição.</li>
+      <li><strong>Ditado:</strong> sotaques, ruído e termos técnicos podem ser transcritos errado.</li>
+      <li><strong>Revisão:</strong> a IA pode errar, sugerir mudanças desnecessárias ou refletir vieses de linguagem. A decisão final é sua. O texto final começa igual ao original: cada sugestão só entra se você clicar em “Aceitar”.</li>
+      <li><strong>Limites:</strong> texto até 8.000 caracteres, imagem até 4 MB, áudio até 60 s.</li>
+    </ul>
+    <div class="linha fim"><button type="button" id="btn-fechar-modal" class="primario">Entendi</button></div>
+  </dialog>
+
+  <script type="module" src="js/app.js"></script>
+</body>
 </html>

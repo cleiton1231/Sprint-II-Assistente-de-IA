@@ -1,18 +1,6 @@
-# Chaves e segredos
+# Chaves de teste do professor: NUNCA vão para o GitHub
+chaves-teste.txt
 .env
 .env.*
-*.key
-*.pem
-*.p12
-js/env.js
-
-# Configuração local do OpenCode
-opencode.json
-
-# Dependências e artefatos locais
 node_modules/
 .DS_Store
-Thumbs.db
-
-# Pacotes de entrega
-*.zip

@@ -1,0 +1,12 @@
+# MODELO de arquivo de chaves de teste (sem chave real).
+# Copie este arquivo para "chaves-teste.txt" (que está no .gitignore e NÃO vai para o GitHub)
+# e entregue o chaves-teste.txt apenas no zip da atividade.
+#
+# Como usar: abra o TextAI, cole a chave no campo "Chave da API" (etapa 1)
+# e clique em "Testar chave". A mesma chave serve para os 3 serviços de IA.
+
+GEMINI_API_KEY=COLE_A_CHAVE_AQUI
+
+# Observações:
+# - Gere a chave no Google AI Studio (https://aistudio.google.com/apikey).
+# - Use uma chave com cota própria para o teste e revogue-a depois da avaliação.

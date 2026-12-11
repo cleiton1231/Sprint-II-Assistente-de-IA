@@ -1,623 +1,607 @@
-// ============================================================
-// Interface da aplicação: eventos, estado e renderização.
-// Autor: Vitor Mazzonetto
-// ============================================================
+// app.js
+// Orquestra o fluxo principal. Cada serviço de IA é chamado dentro do seu próprio
+// try/catch e mostra o erro na sua própria área da tela:
+//   - Foto (OCR)  -> #erro-ocr
+//   - Ditado      -> #erro-voz
+//   - Análise LLM -> #erro-analise
+//   - Leitura TTS -> #erro-tts
+// Assim, se um serviço falhar, os outros continuam funcionando.
 
-import { PROVEDORES, TERMOS_CHAVE } from "./config.js";
-import { perguntarAoModelo, ErroApi } from "./api.js";
+import { LIMITES, lerChaveSalva, salvarChave, apagarChaveSalva, lerModelos, salvarModelos, restaurarModelos } from "./config.js";
+import { testarChave } from "./gemini.js";
+import { analisarTexto } from "./services/llm.js";
+import { transcreverImagem, validarImagem } from "./services/vision.js";
 import {
-  estimarTokens,
-  calcularErroPercentual,
-  contarPalavras,
-  contarFrases,
-  encontrarTermosChave,
-  calcularDiversidadeLexical,
-  calcularFlesch,
-} from "./metrics.js";
+  iniciarGravacao, transcreverAudio, falarTexto, falarComNavegador, pararVozDoNavegador, navegadorSuportaVoz,
+} from "./services/audio.js";
+import { detectarDadosSensiveis, mascararDados, resumirAchados, verificarEscopo } from "./ethics.js";
+import {
+  listarHistorico, adicionarAoHistorico, atualizarEntrada, buscarEntrada, removerEntrada, limparHistorico,
+} from "./history.js";
+import {
+  mostrarStatus, mostrarErro, mostrarMensagemErro, limparErro, iniciarAbas, iniciarModal, abrirModalNaPrimeiraVisita, mostrarAlertaDados,
+  renderizarResultado, renderizarHistorico, criar,
+} from "./ui.js";
 
-const CHAVE_STORAGE = "ecomail:chave:";
+const $ = (id) => document.getElementById(id);
 
-const elementos = {
-  selectProvedor: document.querySelector("#selectProvedor"),
-  selectModelo: document.querySelector("#selectModelo"),
-  inputChave: document.querySelector("#inputChave"),
-  btnSalvarChave: document.querySelector("#btnSalvarChave"),
-  ajudaChave: document.querySelector("#ajudaChave"),
-  formPergunta: document.querySelector("#formPergunta"),
-  inputPergunta: document.querySelector("#inputPergunta"),
-  contadorCaracteres: document.querySelector("#contadorCaracteres"),
-  btnEnviar: document.querySelector("#btnEnviar"),
-  status: document.querySelector("#status"),
-  resposta: document.querySelector("#resposta"),
-  textoResposta: document.querySelector("#textoResposta"),
-  listaHistorico: document.querySelector("#listaHistorico"),
-  painelMetricas: document.querySelector("#painelMetricas"),
-  resumoSessao: document.querySelector("#resumoSessao"),
-  btnNovaConversa: document.querySelector("#btnNovaConversa"),
-};
-
+// Estado da tela (só o que precisa lembrar entre ações)
 const estado = {
-  provedor: "gemini",
-  historico: [],
-  carregando: false,
-  sessao: 0,
+  origem: "texto",        // de onde veio o texto do editor: "texto" | "ocr" | "voz"
+  imagem: null,           // arquivo de imagem escolhido
+  audio: null,            // Blob de áudio gravado ou enviado
+  gravacao: null,         // gravação em andamento
+  urlPrevia: { imagem: null, audio: null, tts: null }, // URLs temporárias a liberar
+  idAtual: null,          // id da entrada do histórico aberta
+  textoEnviado: "",       // texto exato usado na análise atual (para o diff)
 };
 
-// ------------------------------------------------------------
-// Utilidades de interface
-// ------------------------------------------------------------
+// ======================= Leitura de configurações =======================
 
-function criar(tag, classe, texto) {
-  const elemento = document.createElement(tag);
-  if (classe) elemento.className = classe;
-  if (texto !== undefined && texto !== null) {
-    elemento.textContent = String(texto);
+function obterChave() {
+  return $("chave").value.trim();
+}
+
+function obterModelos() {
+  return {
+    texto: $("modelo-texto").value.trim(),
+    visao: $("modelo-visao").value.trim(),
+    stt: $("modelo-stt").value.trim(),
+    tts: $("modelo-tts").value.trim(),
+  };
+}
+
+// Atualiza o sessionStorage conforme a caixa "lembrar nesta aba".
+function sincronizarChave() {
+  if ($("lembrar").checked && obterChave()) salvarChave(obterChave());
+  else apagarChaveSalva();
+}
+
+// ======================= 1. Configuração =======================
+
+function iniciarConfiguracao() {
+  const salva = lerChaveSalva();
+  if (salva) {
+    $("chave").value = salva;
+    $("lembrar").checked = true;
   }
-  return elemento;
+  preencherModelos(lerModelos());
+
+  $("chave").addEventListener("input", sincronizarChave);
+  $("lembrar").addEventListener("change", sincronizarChave);
+
+  for (const id of ["modelo-texto", "modelo-visao", "modelo-stt", "modelo-tts"]) {
+    $(id).addEventListener("change", () => salvarModelos(obterModelos()));
+  }
+  $("btn-restaurar-modelos").addEventListener("click", () => preencherModelos(restaurarModelos()));
+  $("btn-testar-chave").addEventListener("click", aoTestarChave);
 }
 
-function formatarNumero(valor) {
-  return new Intl.NumberFormat("pt-BR").format(valor);
+function preencherModelos(modelos) {
+  $("modelo-texto").value = modelos.texto;
+  $("modelo-visao").value = modelos.visao;
+  $("modelo-stt").value = modelos.stt;
+  $("modelo-tts").value = modelos.tts;
 }
 
-function formatarDecimal(valor) {
-  return new Intl.NumberFormat("pt-BR", {
-    maximumFractionDigits: 1,
-  }).format(valor);
-}
-
-function formatarPercentual(valor) {
-  return `${new Intl.NumberFormat("pt-BR", {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  }).format(valor)}%`;
-}
-
-function totalDeTokens(uso) {
-  if (!uso) return 0;
-  return uso.total > 0 ? uso.total : uso.entrada + uso.saida;
-}
-
-function mostrarStatus(mensagem, tipo) {
-  elementos.status.textContent = mensagem;
-  elementos.status.className = `status ${tipo || "info"}`;
-}
-
-// ------------------------------------------------------------
-// Chave de API (mantida apenas nesta aba do navegador)
-// ------------------------------------------------------------
-
-function carregarChave(provedor) {
+async function aoTestarChave() {
+  const status = $("status-chave");
+  status.className = "status";
+  mostrarStatus(status, "Testando a chave…");
   try {
-    return sessionStorage.getItem(CHAVE_STORAGE + provedor) || "";
-  } catch (erro) {
-    return "";
+    await testarChave(obterChave());
+    status.className = "status ok";
+    mostrarStatus(status, "Chave válida. Você já pode usar os serviços de IA.");
+  } catch (e) {
+    status.className = "status erro-texto";
+    mostrarStatus(status, e.message || "Não foi possível testar a chave.");
   }
 }
 
-function salvarChave(provedor, chave) {
-  try {
-    if (chave) {
-      sessionStorage.setItem(CHAVE_STORAGE + provedor, chave);
-    } else {
-      sessionStorage.removeItem(CHAVE_STORAGE + provedor);
-    }
-  } catch (erro) {
-    // Se o armazenamento estiver bloqueado, a chave continua só em memória.
-  }
+// ======================= 2. Entrada =======================
+
+function iniciarEntrada() {
+  iniciarAbas(document.querySelector(".abas"));
+
+  $("texto").addEventListener("input", atualizarContador);
+  $("btn-limpar").addEventListener("click", limparEditor);
+
+  // Foto e áudio vão ao Google ANTES da checagem local: só liberamos o envio após o "Entendi"
+  $("ciente-foto").addEventListener("change", atualizarBotoesEnvio);
+  $("ciente-voz").addEventListener("change", atualizarBotoesEnvio);
+  atualizarBotoesEnvio();
+
+  $("arquivo-imagem").addEventListener("change", aoEscolherImagem);
+  $("btn-ocr").addEventListener("click", aoTranscreverImagem);
+
+  $("btn-gravar").addEventListener("click", aoAlternarGravacao);
+  $("arquivo-audio").addEventListener("change", aoEscolherAudio);
+  $("btn-transcrever").addEventListener("click", aoTranscreverAudio);
+
+  $("btn-analisar").addEventListener("click", aoAnalisar);
+  atualizarContador();
 }
 
-// Carrega a chave de js/env.js (arquivo local, fora do git) na primeira visita.
-function carregarChaveDoEnv() {
-  const chaveEnv = window.ENV && window.ENV.GEMINI_API_KEY;
-  if (!chaveEnv) return;
-
-  const chaveLimpa = chaveEnv.trim();
-  if (!chaveLimpa) return;
-
-  if (!carregarChave("gemini")) {
-    salvarChave("gemini", chaveLimpa);
-  }
-
-  if (estado.provedor === "gemini" && !elementos.inputChave.value) {
-    elementos.inputChave.value = chaveLimpa;
-  }
+// Habilita os botões que enviam foto/áudio ao Google só se o aviso foi marcado como lido.
+// (Se uma gravação está em andamento, o botão continua ativo para poder parar.)
+function atualizarBotoesEnvio() {
+  const fotoOk = $("ciente-foto").checked;
+  const vozOk = $("ciente-voz").checked;
+  $("btn-ocr").disabled = !fotoOk;
+  $("btn-gravar").disabled = !vozOk && !estado.gravacao;
+  $("btn-transcrever").disabled = !vozOk;
 }
-
-// ------------------------------------------------------------
-// Provedor e chave
-// ------------------------------------------------------------
-
-function preencherProvedores() {
-  const ids = Object.keys(PROVEDORES);
-
-  for (let i = 0; i < ids.length; i++) {
-    const id = ids[i];
-    const config = PROVEDORES[id];
-    const opcao = document.createElement("option");
-    opcao.value = id;
-    opcao.textContent = config.nome;
-    elementos.selectProvedor.append(opcao);
-  }
-}
-
-function preencherModelos(config) {
-  elementos.selectModelo.textContent = "";
-
-  const lista =
-    Array.isArray(config.modelos) && config.modelos.length > 0
-      ? config.modelos
-      : [{ id: config.modelo, nome: config.modelo }];
-
-  for (let i = 0; i < lista.length; i++) {
-    const opcao = document.createElement("option");
-    opcao.value = lista[i].id;
-    opcao.textContent = lista[i].nome;
-    elementos.selectModelo.append(opcao);
-  }
-
-  elementos.selectModelo.value = config.modelo;
-}
-
-function atualizarProvedor() {
-  estado.provedor = elementos.selectProvedor.value;
-  const config = PROVEDORES[estado.provedor];
-
-  preencherModelos(config);
-  elementos.inputChave.value = carregarChave(estado.provedor);
-  elementos.ajudaChave.textContent = "";
-
-  const link = criar("a", "", config.chaveUrl);
-  link.href = config.chaveUrl;
-  link.target = "_blank";
-  link.rel = "noopener noreferrer";
-
-  elementos.ajudaChave.append(
-    document.createTextNode("Obtenha sua chave em "),
-    link,
-    document.createTextNode(
-      ". Ela fica apenas nesta aba do navegador e não é gravada no código."
-    )
-  );
-}
-
-function aoSalvarChave() {
-  const chave = elementos.inputChave.value.trim();
-
-  if (!chave) {
-    salvarChave(estado.provedor, "");
-    mostrarStatus("Chave removida desta aba.", "info");
-    return;
-  }
-
-  salvarChave(estado.provedor, chave);
-  mostrarStatus("Chave salva apenas nesta aba do navegador.", "sucesso");
-}
-
-// ------------------------------------------------------------
-// Envio da pergunta
-// ------------------------------------------------------------
-
-function validarPergunta(pergunta) {
-  if (pergunta.length === 0) {
-    return "Digite uma pergunta antes de enviar.";
-  }
-  if (pergunta.length < 5) {
-    return "Digite uma pergunta com pelo menos 5 caracteres.";
-  }
-  if (pergunta.length > 500) {
-    return "A pergunta deve ter no máximo 500 caracteres.";
-  }
-  return "";
-}
-
-function definirCarregando(carregando) {
-  estado.carregando = carregando;
-  elementos.btnEnviar.disabled = carregando;
-  elementos.btnEnviar.textContent = carregando ? "Consultando..." : "Perguntar";
-  elementos.inputPergunta.disabled = carregando;
-  elementos.inputChave.disabled = carregando;
-  elementos.btnSalvarChave.disabled = carregando;
-  elementos.selectProvedor.disabled = carregando;
-  elementos.selectModelo.disabled = carregando;
-  elementos.btnNovaConversa.disabled = carregando;
-  elementos.formPergunta.setAttribute("aria-busy", String(carregando));
-}
-
-async function aoEnviar(evento) {
-  evento.preventDefault();
-
-  if (estado.carregando) return;
-
-  const pergunta = elementos.inputPergunta.value.trim();
-  const erroValidacao = validarPergunta(pergunta);
-
-  if (erroValidacao) {
-    mostrarStatus(erroValidacao, "erro");
-    elementos.inputPergunta.focus();
-    return;
-  }
-
-  const chave = elementos.inputChave.value.trim();
-
-  if (!chave) {
-    mostrarStatus("Informe a chave da API antes de enviar.", "erro");
-    elementos.inputChave.focus();
-    return;
-  }
-
-  const sessaoAtual = estado.sessao;
-  const modelo = elementos.selectModelo.value;
-
-  definirCarregando(true);
-  mostrarStatus("Consultando o assistente...", "info");
-
-  const inicio = Date.now();
-
-  try {
-    const resultado = await perguntarAoModelo({
-      provedor: estado.provedor,
-      chave,
-      modelo,
-      pergunta,
-      historico: estado.historico,
-    });
-
-    // Se a sessão foi limpa enquanto a API respondia, descarta o resultado.
-    if (sessaoAtual !== estado.sessao) {
-      return;
-    }
-
-    const duracao = Date.now() - inicio;
-
-    estado.historico.push({
-      pergunta,
-      resposta: resultado.texto,
-      modeloNome: resultado.modeloNome,
-      uso: resultado.uso,
-      duracao,
-      data: new Date(),
-    });
-
-    exibirResposta(resultado.texto);
-    exibirMetricas(pergunta, resultado);
-    renderizarHistorico();
-    atualizarResumoSessao();
-
-    elementos.inputPergunta.value = "";
-    atualizarContador();
-    mostrarStatus(`Resposta recebida (${resultado.modeloNome}).`, "sucesso");
-  } catch (erro) {
-    if (erro instanceof ErroApi) {
-      mostrarStatus(erro.message, "erro");
-    } else {
-      mostrarStatus(
-        "Ocorreu um erro inesperado ao consultar a API. Tente novamente.",
-        "erro"
-      );
-    }
-  } finally {
-    definirCarregando(false);
-  }
-}
-
-// ------------------------------------------------------------
-// Exibição da resposta e do histórico
-// ------------------------------------------------------------
-
-function exibirResposta(texto) {
-  elementos.textoResposta.textContent = texto;
-  elementos.resposta.hidden = false;
-}
-
-function renderizarHistorico() {
-  elementos.listaHistorico.textContent = "";
-
-  if (estado.historico.length === 0) {
-    elementos.listaHistorico.append(
-      criar("p", "vazio", "Nenhuma pergunta ainda.")
-    );
-    return;
-  }
-
-  for (let i = estado.historico.length - 1; i >= 0; i--) {
-    const item = estado.historico[i];
-    const bloco = criar("article", "item-historico");
-    const meta = criar("div", "item-meta");
-
-    const rotuloModelo = item.modeloNome ? `${item.modeloNome} · ` : "";
-
-    meta.append(
-      criar("span", "item-numero", `#${i + 1}`),
-      criar(
-        "span",
-        "",
-        `${rotuloModelo}${item.data.toLocaleTimeString("pt-BR")}`
-      )
-    );
-
-    bloco.append(
-      meta,
-      criar("p", "item-pergunta", item.pergunta),
-      criar("p", "item-resposta", item.resposta)
-    );
-
-    if (item.uso) {
-      const tokens = totalDeTokens(item.uso);
-
-      bloco.append(
-        criar(
-          "p",
-          "item-uso",
-          `${formatarNumero(tokens)} tokens · ${formatarNumero(item.duracao)} ms`
-        )
-      );
-    }
-
-    elementos.listaHistorico.append(bloco);
-  }
-}
-
-function atualizarResumoSessao() {
-  let tokens = 0;
-
-  for (let i = 0; i < estado.historico.length; i++) {
-    tokens += totalDeTokens(estado.historico[i].uso);
-  }
-
-  const perguntas = estado.historico.length;
-  const rotulo = perguntas === 1 ? "pergunta" : "perguntas";
-
-  elementos.resumoSessao.textContent = `Sessão: ${formatarNumero(
-    perguntas
-  )} ${rotulo} · ${formatarNumero(tokens)} tokens reais`;
-}
-
-// ------------------------------------------------------------
-// Painel de métricas
-// ------------------------------------------------------------
-
-function criarCartao(codigo, titulo, valor, detalhes) {
-  const cartao = criar("article", "metrica");
-  const topo = criar("div", "metrica-topo");
-
-  topo.append(
-    criar("span", "metrica-codigo", codigo),
-    criar("h3", "metrica-titulo", titulo)
-  );
-
-  cartao.append(topo, criar("p", "metrica-valor", valor));
-
-  if (detalhes && detalhes.length > 0) {
-    const lista = criar("dl", "metrica-detalhes");
-
-    for (let i = 0; i < detalhes.length; i++) {
-      const linha = criar("div", "metrica-detalhe");
-      linha.append(
-        criar("dt", "", detalhes[i][0]),
-        criar("dd", "", detalhes[i][1])
-      );
-      lista.append(linha);
-    }
-
-    cartao.append(lista);
-  }
-
-  return cartao;
-}
-
-function criarCartaoTokens(estimativaEntrada, estimativaSaida, uso) {
-  const cartao = criar("article", "metrica");
-  const topo = criar("div", "metrica-topo");
-
-  topo.append(
-    criar("span", "metrica-codigo", "M1"),
-    criar("h3", "metrica-titulo", "Tokens (entrada / saída)")
-  );
-  cartao.append(topo);
-
-  const tabela = criar("table", "tabela-tokens");
-  const cabecalho = criar("thead");
-  const linhaCabecalho = criar("tr");
-  const titulos = ["", "Estimado", "Real (API)", "Erro"];
-
-  for (let i = 0; i < titulos.length; i++) {
-    linhaCabecalho.append(criar("th", "", titulos[i]));
-  }
-
-  cabecalho.append(linhaCabecalho);
-  tabela.append(cabecalho);
-
-  const linhas = [
-    { rotulo: "Entrada", estimado: estimativaEntrada, real: uso.entrada },
-    { rotulo: "Saída", estimado: estimativaSaida, real: uso.saida },
-  ];
-
-  const corpo = criar("tbody");
-
-  for (let i = 0; i < linhas.length; i++) {
-    const linha = linhas[i];
-    const tr = criar("tr");
-    const erro = calcularErroPercentual(linha.estimado, linha.real);
-
-    tr.append(
-      criar("th", "", linha.rotulo),
-      criar("td", "", formatarNumero(linha.estimado)),
-      criar("td", "", linha.real > 0 ? formatarNumero(linha.real) : "n/d"),
-      criar("td", "", erro === null ? "n/d" : formatarPercentual(erro))
-    );
-
-    corpo.append(tr);
-  }
-
-  tabela.append(corpo);
-  cartao.append(
-    tabela,
-    criar(
-      "p",
-      "metrica-rodape",
-      "Estimativa: caracteres ÷ 4. Real: campo usage da API."
-    )
-  );
-
-  return cartao;
-}
-
-function criarCartaoTermos(termos) {
-  const cartao = criar("article", "metrica");
-  const topo = criar("div", "metrica-topo");
-
-  topo.append(
-    criar("span", "metrica-codigo", "M4"),
-    criar("h3", "metrica-titulo", "Termos-chave do projeto")
-  );
-
-  cartao.append(
-    topo,
-    criar(
-      "p",
-      "metrica-valor",
-      `${termos.quantidade} de ${termos.totalTermos}`
-    )
-  );
-
-  if (termos.quantidade > 0) {
-    const chips = criar("div", "chips");
-
-    for (let i = 0; i < termos.encontrados.length; i++) {
-      chips.append(criar("span", "chip", termos.encontrados[i]));
-    }
-
-    cartao.append(chips);
-  } else {
-    cartao.append(
-      criar(
-        "p",
-        "metrica-rodape",
-        "Nenhum termo do projeto apareceu na resposta."
-      )
-    );
-  }
-
-  return cartao;
-}
-
-function exibirMetricas(pergunta, resultado) {
-  const estimativaEntrada = estimarTokens(resultado.textoEnviado);
-  const estimativaSaida = estimarTokens(resultado.texto);
-  const palavrasPergunta = contarPalavras(pergunta);
-  const palavrasResposta = contarPalavras(resultado.texto);
-  const frases = contarFrases(resultado.texto);
-  const termos = encontrarTermosChave(resultado.texto, TERMOS_CHAVE);
-  const diversidade = calcularDiversidadeLexical(resultado.texto);
-  const flesch = calcularFlesch(resultado.texto);
-
-  elementos.painelMetricas.textContent = "";
-
-  elementos.painelMetricas.append(
-    criarCartaoTokens(estimativaEntrada, estimativaSaida, resultado.uso),
-    criarCartao(
-      "M2",
-      "Palavras da resposta",
-      `${formatarNumero(palavrasResposta)} palavras`,
-      [["Pergunta", formatarNumero(palavrasPergunta)]]
-    ),
-    criarCartao(
-      "M3",
-      "Frases da resposta",
-      `${formatarNumero(frases)} ${frases === 1 ? "frase" : "frases"}`,
-      [["Critério", "blocos de . ! ?"]]
-    ),
-    criarCartaoTermos(termos),
-    criarCartao(
-      "M5",
-      "Diversidade lexical",
-      formatarPercentual(diversidade.percentual),
-      [
-        ["Palavras distintas", formatarNumero(diversidade.palavrasDistintas)],
-        ["Total de palavras", formatarNumero(diversidade.totalPalavras)],
-        ["Nível", "intermediário"],
-      ]
-    ),
-    criarCartao(
-      "M6",
-      "Índice de Flesch (PT)",
-      formatarDecimal(flesch.indice),
-      [
-        ["Classificação", flesch.classificacao],
-        [
-          "Palavras / frases usadas / sílabas",
-          `${formatarNumero(flesch.palavras)} / ${formatarNumero(
-            flesch.frasesConsideradas
-          )} / ${formatarNumero(flesch.silabas)}`,
-        ],
-        ["Frases detectadas", formatarNumero(flesch.frases)],
-        ["Nível", "desafio"],
-      ]
-    )
-  );
-}
-
-// ------------------------------------------------------------
-// Contador e nova conversa
-// ------------------------------------------------------------
 
 function atualizarContador() {
-  const total = elementos.inputPergunta.value.length;
-  const maximo = elementos.inputPergunta.maxLength;
-
-  elementos.contadorCaracteres.textContent = `${total}/${maximo}`;
+  const tamanho = $("texto").value.length;
+  const contador = $("contador");
+  contador.textContent = `${tamanho} / ${LIMITES.maxCaracteres}`;
+  contador.classList.toggle("estourou", tamanho > LIMITES.maxCaracteres);
 }
 
-function novaConversa() {
-  if (
-    estado.historico.length > 0 &&
-    !confirm("Limpar o histórico e as métricas desta sessão?")
-  ) {
+function limparEditor() {
+  $("texto").value = "";
+  $("aviso-transcricao").hidden = true;
+  estado.origem = "texto";
+  atualizarContador();
+  $("texto").focus();
+}
+
+// Coloca o texto transcrito no editor, avisa que precisa conferir e roda a checagem de
+// dados sensíveis no texto transcrito (a foto/o áudio já foi enviado, mas o texto ainda não
+// foi para análise).
+function colocarNoEditor(texto, origem, aviso) {
+  $("texto").value = texto;
+  estado.origem = origem;
+  atualizarContador();
+  const caixa = $("aviso-transcricao");
+  caixa.textContent = aviso;
+  caixa.hidden = false;
+  const achados = acharDadosSensiveis().todos;
+  if (achados.length > 0) mostrarAlertaEtica(achados);
+  else esconderEtica();
+  $("texto").focus();
+}
+
+// Libera uma URL temporária anterior (evita vazamento de memória) e cria a nova.
+function trocarUrl(chave, blob) {
+  if (estado.urlPrevia[chave]) URL.revokeObjectURL(estado.urlPrevia[chave]);
+  estado.urlPrevia[chave] = blob ? URL.createObjectURL(blob) : null;
+  return estado.urlPrevia[chave];
+}
+
+// ----- Serviço 1: foto -> texto (OCR) -----
+
+function aoEscolherImagem() {
+  const arquivo = $("arquivo-imagem").files[0];
+  limparErro($("erro-ocr"));
+  mostrarStatus($("status-ocr"), "");
+  estado.imagem = null;
+  $("previa-imagem").hidden = true;
+  if (!arquivo) return;
+  try {
+    validarImagem(arquivo); // já avisa formato/tamanho antes de enviar
+    estado.imagem = arquivo;
+    $("previa-imagem").src = trocarUrl("imagem", arquivo);
+    $("previa-imagem").hidden = false;
+  } catch (e) {
+    mostrarErro($("erro-ocr"), e);
+  }
+}
+
+async function aoTranscreverImagem() {
+  const erro = $("erro-ocr");
+  limparErro(erro);
+  $("btn-ocr").disabled = true;
+  mostrarStatus($("status-ocr"), "Lendo a imagem com IA…");
+  try {
+    const r = await transcreverImagem(estado.imagem, { chave: obterChave(), modelo: obterModelos().visao });
+    if (r.semTexto) {
+      mostrarStatus($("status-ocr"), "");
+      mostrarMensagemErro(erro, "Foto → texto (visão/OCR): não encontrei texto legível nesta imagem. Tente uma foto mais nítida.");
+      return;
+    }
+    colocarNoEditor(r.texto, "ocr", "Texto transcrito por IA a partir da foto. Confira a transcrição antes de analisar, principalmente se for manuscrito.");
+    mostrarStatus($("status-ocr"), "Transcrição pronta. Ela foi colocada no editor abaixo.");
+  } catch (e) {
+    mostrarStatus($("status-ocr"), "");
+    mostrarErro(erro, e);
+  } finally {
+    atualizarBotoesEnvio();
+  }
+}
+
+// ----- Serviço 2a: voz -> texto (ditado) -----
+
+function mostrarTempo(segundos) {
+  const s = Math.floor(segundos);
+  $("tempo-gravacao").textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+function definirAudio(blob) {
+  estado.audio = blob;
+  const previa = $("previa-audio");
+  previa.src = trocarUrl("audio", blob);
+  previa.hidden = false;
+}
+
+async function aoAlternarGravacao() {
+  const erro = $("erro-voz");
+  const botao = $("btn-gravar");
+  if (estado.gravacao) { // já gravando: parar
+    estado.gravacao.parar();
+    return;
+  }
+  limparErro(erro);
+  try {
+    estado.gravacao = await iniciarGravacao(mostrarTempo);
+    botao.textContent = "Parar gravação";
+    atualizarBotoesEnvio();
+    mostrarStatus($("status-voz"), "Gravando… fale perto do microfone.");
+    estado.gravacao.finalizado.then((blob) => { // roda ao parar (botão ou limite de 60 s)
+      estado.gravacao = null;
+      botao.textContent = "Gravar";
+      atualizarBotoesEnvio();
+      definirAudio(blob);
+      mostrarStatus($("status-voz"), "Gravação pronta. Clique em “Transcrever áudio”.");
+    });
+  } catch (e) {
+    mostrarStatus($("status-voz"), "");
+    mostrarErro(erro, e);
+  }
+}
+
+function aoEscolherAudio() {
+  const arquivo = $("arquivo-audio").files[0];
+  limparErro($("erro-voz"));
+  if (arquivo) {
+    definirAudio(arquivo);
+    mostrarStatus($("status-voz"), "Áudio carregado. Clique em “Transcrever áudio”.");
+  }
+}
+
+async function aoTranscreverAudio() {
+  const erro = $("erro-voz");
+  limparErro(erro);
+  $("btn-transcrever").disabled = true;
+  mostrarStatus($("status-voz"), "Transcrevendo o áudio com IA…");
+  try {
+    const r = await transcreverAudio(estado.audio, { chave: obterChave(), modelo: obterModelos().stt });
+    if (r.semFala) {
+      mostrarStatus($("status-voz"), "");
+      mostrarMensagemErro(erro, "Ditado (voz → texto): não encontrei fala compreensível no áudio.");
+      return;
+    }
+    colocarNoEditor(r.texto, "voz", "Texto transcrito por IA a partir da sua voz. Confira a transcrição: sotaques, ruído e termos técnicos podem gerar erros.");
+    mostrarStatus($("status-voz"), "Transcrição pronta. Ela foi colocada no editor abaixo.");
+  } catch (e) {
+    mostrarStatus($("status-voz"), "");
+    mostrarErro(erro, e);
+  } finally {
+    atualizarBotoesEnvio();
+  }
+}
+
+// ======================= 3. Verificação ética + análise =======================
+
+async function aoAnalisar() {
+  const erro = $("erro-analise");
+  limparErro(erro);
+  esconderEtica();
+  const texto = $("texto").value.trim();
+  const objetivo = $("objetivo").value;
+
+  if (!texto) {
+    mostrarMensagemErro(erro, "Análise de texto (LLM): digite, cole ou transcreva um texto primeiro.");
+    return;
+  }
+  if (texto.length > LIMITES.maxCaracteres) {
+    mostrarMensagemErro(erro, `Análise de texto (LLM): o texto tem ${texto.length} caracteres; o máximo é ${LIMITES.maxCaracteres}.`);
     return;
   }
 
-  estado.historico = [];
-  estado.sessao++;
-  elementos.textoResposta.textContent = "";
-  elementos.resposta.hidden = true;
-  elementos.painelMetricas.textContent = "";
-  elementos.painelMetricas.append(
-    criar("p", "vazio", "As métricas aparecem após a primeira resposta.")
-  );
+  // Pré-recusa local (antes de gastar uma chamada de API)
+  const escopo = verificarEscopo(texto, objetivo);
+  if (escopo.bloqueado) {
+    mostrarMensagemErro(erro, `Pedido recusado pelo TextAI (${escopo.motivo}). O TextAI só revisa textos existentes e não apoia esse tipo de uso.`);
+    return;
+  }
 
-  renderizarHistorico();
-  atualizarResumoSessao();
-  mostrarStatus("Nova conversa iniciada.", "info");
-  elementos.inputPergunta.focus();
+  // Dados sensíveis: avisa antes de enviar (vale para o texto E para o objetivo/contexto)
+  const achados = acharDadosSensiveis().todos;
+  if (achados.length > 0) {
+    mostrarAlertaEtica(achados);
+    $("alerta-dados").focus();
+    return; // espera o usuário escolher um dos 3 botões
+  }
+  await executarAnalise(texto);
 }
 
-// ------------------------------------------------------------
-// Inicialização
-// ------------------------------------------------------------
+// Procura dados sensíveis nos dois campos que vão para a API. Guardamos separado
+// (texto e objetivo) porque a máscara usa as posições de cada campo.
+function acharDadosSensiveis() {
+  const texto = detectarDadosSensiveis($("texto").value);
+  const objetivo = detectarDadosSensiveis($("objetivo").value);
+  return { texto, objetivo, todos: [...texto, ...objetivo] };
+}
 
-function iniciar() {
-  preencherProvedores();
-  elementos.selectProvedor.value = "gemini";
-  atualizarProvedor();
-  carregarChaveDoEnv();
-  renderizarHistorico();
-  atualizarResumoSessao();
-  atualizarContador();
+function mostrarAlertaEtica(achados) {
+  $("passo-etica").hidden = false;
+  mostrarAlertaDados($("lista-dados"), resumirAchados(achados));
+}
 
-  elementos.selectProvedor.addEventListener("change", atualizarProvedor);
-  elementos.btnSalvarChave.addEventListener("click", aoSalvarChave);
+function esconderEtica() {
+  $("passo-etica").hidden = true;
+}
 
-  elementos.inputChave.addEventListener("keydown", (evento) => {
-    if (evento.key === "Enter") {
-      evento.preventDefault();
-      aoSalvarChave();
-    }
+function iniciarEtica() {
+  $("btn-mascarar").addEventListener("click", async () => {
+    const achados = acharDadosSensiveis();
+    $("texto").value = mascararDados($("texto").value, achados.texto);
+    $("objetivo").value = mascararDados($("objetivo").value, achados.objetivo); // a máscara vale para os dois
+    atualizarContador();
+    esconderEtica();
+    await executarAnalise($("texto").value.trim());
   });
-
-  elementos.formPergunta.addEventListener("submit", aoEnviar);
-  elementos.inputPergunta.addEventListener("input", atualizarContador);
-  elementos.btnNovaConversa.addEventListener("click", novaConversa);
+  $("btn-enviar-assim").addEventListener("click", async () => {
+    esconderEtica();
+    await executarAnalise($("texto").value.trim());
+  });
+  $("btn-voltar").addEventListener("click", () => {
+    esconderEtica();
+    $("texto").focus();
+  });
 }
 
-iniciar();
+// ======================= Serviço 3: análise com LLM =======================
+
+async function executarAnalise(texto) {
+  const erro = $("erro-analise");
+  const botao = $("btn-analisar");
+  limparErro(erro);
+  botao.disabled = true;
+  mostrarStatus($("status-analise"), "Analisando o texto com IA… isso pode levar alguns segundos.");
+  try {
+    const analise = await analisarTexto(texto, $("objetivo").value, { chave: obterChave(), modelo: obterModelos().texto });
+    mostrarStatus($("status-analise"), "");
+    estado.textoEnviado = texto;
+    const entrada = adicionarAoHistorico({ origem: estado.origem, textoOriginal: texto, analise });
+    estado.idAtual = entrada.id;
+    mostrarResultado(entrada);
+    atualizarHistorico();
+  } catch (e) {
+    mostrarStatus($("status-analise"), "");
+    mostrarErro(erro, e);
+  } finally {
+    botao.disabled = false;
+  }
+}
+
+// ======================= 4. Resultado =======================
+
+function mostrarResultado(entrada) {
+  const { analise, textoOriginal } = entrada;
+  estado.idAtual = entrada.id;
+  estado.textoEnviado = textoOriginal;
+
+  $("passo-resultado").hidden = false;
+  renderizarResultado($("resultado-conteudo"), analise, textoOriginal, aoDecidirSugestao, entrada.decisoes || {});
+
+  // Bloco de texto final, ouvir, revisão humana: só quando houve revisão (dentro do escopo)
+  const houveRevisao = analise.emEscopo;
+  $("bloco-final").hidden = !houveRevisao;
+  $("passo-revisao").hidden = !houveRevisao;
+  // O texto final começa igual ao ORIGINAL; cada "Aceitar" troca um trecho pela sugestão
+  $("texto-final").value = entrada.textoFinal ?? textoOriginal;
+  mostrarStatus($("status-final"), "");
+  $("confirmou-revisao").checked = false;
+  atualizarBotoesSaida();
+  limparErro($("erro-tts"));
+  mostrarStatus($("status-tts"), "");
+  mostrarStatus($("status-saida"), "");
+  $("audio-tts").hidden = true;
+  $("audio-tts").removeAttribute("src");
+  pararVozDoNavegador();
+
+  $("passo-resultado").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+// Troca só a PRIMEIRA ocorrência de "de" por "para" (função evita que "$&" no texto vire padrão).
+function trocarPrimeira(texto, de, para) {
+  return texto.replace(de, () => para);
+}
+
+// Aplica uma ação do usuário sobre a sugestão de número "indice".
+//   acao: "aceitar" (trecho -> sugestão no texto final), "ignorar" ou "desfazer"
+//         (desfazer reverte uma sugestão aceita ou reconsidera uma ignorada).
+// Devolve { decisao: "pendente" | "aceita" | "ignorada", mensagem } para a tela redesenhar os botões.
+function aoDecidirSugestao(indice, acao) {
+  const entrada = buscarEntrada(estado.idAtual);
+  if (!entrada) return { decisao: "pendente", mensagem: "" };
+  const problema = entrada.analise.problemas[indice];
+  const decisoes = { ...(entrada.decisoes || {}) };
+  const atual = decisoes[indice] || "pendente";
+  const campo = $("texto-final");
+
+  if (acao === "ignorar") {
+    decisoes[indice] = "ignorada";
+    atualizarEntrada(entrada.id, { decisoes });
+    return { decisao: "ignorada", mensagem: "Sugestão ignorada." };
+  }
+
+  if (acao === "aceitar") {
+    if (!campo.value.includes(problema.trecho)) {
+      return { decisao: atual, mensagem: "Não achei o trecho no texto final: ele foi editado manualmente. Aplique a sugestão à mão." };
+    }
+    campo.value = trocarPrimeira(campo.value, problema.trecho, problema.sugestao);
+    decisoes[indice] = "aceita";
+    atualizarEntrada(entrada.id, { decisoes, textoFinal: campo.value });
+    return { decisao: "aceita", mensagem: "Aplicada ao texto final." };
+  }
+
+  // acao === "desfazer"
+  if (atual === "aceita") {
+    if (!campo.value.includes(problema.sugestao)) {
+      return { decisao: "aceita", mensagem: "Não achei a sugestão no texto final: ela foi editada manualmente. Desfaça à mão." };
+    }
+    campo.value = trocarPrimeira(campo.value, problema.sugestao, problema.trecho);
+  }
+  delete decisoes[indice];
+  atualizarEntrada(entrada.id, { decisoes, textoFinal: campo.value });
+  return { decisao: "pendente", mensagem: atual === "aceita" ? "Desfeita no texto final." : "" };
+}
+
+// Troca o texto final inteiro (versão revisada ou original) e zera as decisões individuais,
+// porque elas deixam de refletir o que está no campo.
+function definirTextoFinal(entrada, texto, aviso) {
+  $("texto-final").value = texto;
+  atualizarEntrada(entrada.id, { textoFinal: texto, decisoes: {} });
+  renderizarResultado($("resultado-conteudo"), entrada.analise, entrada.textoOriginal, aoDecidirSugestao, {});
+  mostrarStatus($("status-final"), aviso);
+}
+
+// Confirma antes de sobrescrever se o texto final já tem edições/sugestões aceitas.
+function confirmarSubstituicao(entrada, mensagem) {
+  const mexido = $("texto-final").value !== entrada.textoOriginal;
+  return !mexido || window.confirm(mensagem);
+}
+
+function aoUsarVersaoRevisada() {
+  const entrada = buscarEntrada(estado.idAtual);
+  if (!entrada) return;
+  const aviso = "Isso SUBSTITUI o texto final atual (inclusive suas edições e as sugestões já aceitas) pela versão revisada completa. Continuar?";
+  if (!confirmarSubstituicao(entrada, aviso)) return;
+  definirTextoFinal(entrada, entrada.analise.versaoRevisada, "Texto final substituído pela versão revisada completa.");
+}
+
+function aoVoltarAoOriginal() {
+  const entrada = buscarEntrada(estado.idAtual);
+  if (!entrada) return;
+  const aviso = "Isso descarta suas edições e as sugestões aceitas e volta ao texto original. Continuar?";
+  if (!confirmarSubstituicao(entrada, aviso)) return;
+  definirTextoFinal(entrada, entrada.textoOriginal, "Texto final voltou ao original.");
+}
+
+function salvarTextoFinal() {
+  if (estado.idAtual) atualizarEntrada(estado.idAtual, { textoFinal: $("texto-final").value });
+}
+
+// ----- Serviço 2b: texto -> voz (leitura em voz alta) -----
+
+async function aoOuvir() {
+  const erro = $("erro-tts");
+  limparErro(erro);
+  $("btn-ouvir").disabled = true;
+  mostrarStatus($("status-tts"), "Gerando a voz com IA…");
+  try {
+    const wav = await falarTexto($("texto-final").value, { chave: obterChave(), modelo: obterModelos().tts });
+    const player = $("audio-tts");
+    player.src = trocarUrl("tts", wav);
+    player.hidden = false;
+    mostrarStatus($("status-tts"), "Voz gerada por IA. Use os controles abaixo para ouvir.");
+    player.play().catch(() => {}); // o navegador pode exigir clique no play; sem problema
+    if (estado.idAtual) {
+      atualizarEntrada(estado.idAtual, { usouTts: true });
+      atualizarHistorico();
+    }
+  } catch (e) {
+    mostrarStatus($("status-tts"), "");
+    mostrarErro(erro, e);
+  } finally {
+    $("btn-ouvir").disabled = false;
+  }
+}
+
+function aoOuvirNavegador() {
+  const erro = $("erro-tts");
+  limparErro(erro);
+  try {
+    falarComNavegador($("texto-final").value);
+    mostrarStatus($("status-tts"), "Lendo com a voz do navegador (não é IA da API).");
+  } catch (e) {
+    mostrarErro(erro, e);
+  }
+}
+
+function iniciarResultado() {
+  $("texto-final").addEventListener("input", salvarTextoFinal);
+  $("btn-versao-revisada").addEventListener("click", aoUsarVersaoRevisada);
+  $("btn-voltar-original").addEventListener("click", aoVoltarAoOriginal);
+  $("btn-ouvir").addEventListener("click", aoOuvir);
+  $("btn-ouvir-navegador").addEventListener("click", aoOuvirNavegador);
+  $("btn-parar-voz").addEventListener("click", () => {
+    pararVozDoNavegador();
+    $("audio-tts").pause();
+    mostrarStatus($("status-tts"), "");
+  });
+  if (!navegadorSuportaVoz()) $("btn-ouvir-navegador").hidden = true;
+
+  $("confirmou-revisao").addEventListener("change", atualizarBotoesSaida);
+  $("btn-copiar").addEventListener("click", aoCopiar);
+  $("btn-baixar").addEventListener("click", aoBaixar);
+}
+
+// ======================= 5. Revisão humana: copiar e baixar =======================
+
+function atualizarBotoesSaida() {
+  const liberado = $("confirmou-revisao").checked;
+  $("btn-copiar").disabled = !liberado;
+  $("btn-baixar").disabled = !liberado;
+}
+
+async function aoCopiar() {
+  try {
+    await navigator.clipboard.writeText($("texto-final").value);
+    mostrarStatus($("status-saida"), "Texto copiado.");
+  } catch (e) {
+    mostrarStatus($("status-saida"), "Não foi possível copiar automaticamente. Selecione o texto final e use Ctrl+C.");
+  }
+}
+
+function aoBaixar() {
+  const blob = new Blob([$("texto-final").value], { type: "text/plain;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = criar("a", { href: url, download: "textai-revisado.txt" });
+  document.body.append(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+  mostrarStatus($("status-saida"), "Arquivo textai-revisado.txt baixado.");
+}
+
+// ======================= 6. Histórico =======================
+
+function atualizarHistorico() {
+  renderizarHistorico($("lista-historico"), $("historico-vazio"), listarHistorico(), {
+    aoReabrir(id) {
+      const entrada = buscarEntrada(id);
+      if (!entrada) return;
+      $("texto").value = entrada.textoOriginal;
+      estado.origem = entrada.origem;
+      atualizarContador();
+      mostrarResultado(entrada);
+    },
+    aoApagar(id) {
+      removerEntrada(id);
+      atualizarHistorico();
+    },
+  });
+}
+
+function iniciarHistorico() {
+  $("btn-limpar-historico").addEventListener("click", () => {
+    limparHistorico();
+    atualizarHistorico();
+  });
+  atualizarHistorico();
+}
+
+// ======================= Início =======================
+
+iniciarModal($("modal-como"), $("btn-como-funciona"), $("btn-fechar-modal"));
+abrirModalNaPrimeiraVisita($("modal-como")); // abre sozinho só na primeira visita da sessão
+iniciarConfiguracao();
+iniciarEntrada();
+iniciarEtica();
+iniciarResultado();
+iniciarHistorico();
