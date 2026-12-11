@@ -1,447 +1,250 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.groq.com https://generativelanguage.googleapis.com; img-src 'self' data: blob:; media-src 'self' blob: data:; style-src 'self'; script-src 'self'; object-src 'none'; base-uri 'self'">
-<meta name="referrer" content="no-referrer">
-<meta name="description" content="EcoMail Triagem — transforme um e-mail em resumo, classificação, ações e rascunho de resposta revisável, com a fonte à vista.">
-<link rel="icon" href="data:,">
-<title>EcoMail Triagem — do e-mail à resposta revisável</title>
-<link rel="stylesheet" href="./css/styles.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="TextAI: assistente de IA para revisar e aprimorar textos de qualquer área.">
+  <meta name="color-scheme" content="light dark">
+  <title>TextAI — revisão de textos com IA</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%233b4fc4'/%3E%3Ctext x='16' y='22' font-size='17' font-family='sans-serif' font-weight='700' text-anchor='middle' fill='white'%3ETA%3C/text%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
-<a class="skip-link" href="#main">Pular para o conteúdo principal</a>
+  <a class="pular" href="#principal">Pular para o conteúdo</a>
 
-<div class="ai-banner" id="ai-disclaimer" role="note">
-  <strong>Aviso de IA:</strong> conteúdo gerado por IA pode conter erros. Verifique antes de usar. Nunca use para decisões médicas, jurídicas ou financeiras.
-</div>
-
-<header class="site-header">
-  <div class="header-inner">
-    <div class="brand">
-      <span class="brand-mark" aria-hidden="true">EM</span>
-      <span class="brand-text">
-        <span class="brand-name">EcoMail Triagem</span>
-        <span class="brand-tagline">do e-mail à resposta revisável</span>
-      </span>
-    </div>
-    <nav class="header-nav" aria-label="Navegação principal">
-      <span class="key-badge key-badge--missing" id="badge-groq">Groq: sem chave</span>
-      <span class="key-badge key-badge--missing" id="badge-gemini">Gemini: sem chave</span>
-      <button type="button" class="btn btn-ghost" id="open-howto-btn">Como funciona</button>
-      <button type="button" class="btn btn-ghost" id="open-transparency-btn">Transparência</button>
-      <button type="button" class="btn btn-primary" id="open-settings-btn">Configurações</button>
-    </nav>
-  </div>
-</header>
-
-<main id="main">
-  <h1 class="visually-hidden">EcoMail Triagem — transforme um e-mail em triagem e rascunho revisável</h1>
-
-  <div class="service-status" aria-label="Status dos serviços de IA">
-    <div class="service-status__item" id="status-vision" aria-live="polite"></div>
-    <div class="service-status__item" id="status-text" aria-live="polite"></div>
-    <div class="service-status__item" id="status-audio" aria-live="polite"></div>
+  <!-- Faixa fixa de transparência -->
+  <div class="faixa-ia" role="note">
+    <p>
+      <strong>Resultados gerados por IA (Google Gemini).</strong>
+      Podem conter erros. Revise antes de usar.
+      <button type="button" class="link" id="btn-como-funciona">Como funciona / limites</button>
+    </p>
   </div>
 
-  <div class="layout">
-    <div class="workspace">
+  <header class="topo">
+    <h1>TextAI</h1>
+    <p>Assistente de IA para revisar e aprimorar textos de qualquer área.</p>
+  </header>
 
-      <section class="card step" id="step-material" aria-labelledby="step-material-title">
-        <div class="step-head">
-          <span class="step-number" aria-hidden="true">1</span>
-          <div>
-            <h2 id="step-material-title">E-mail recebido</h2>
-            <p class="step-subtitle">Envie um print/foto do e-mail, arraste o arquivo ou cole o texto abaixo.</p>
-          </div>
+  <noscript><p class="erro">Este aplicativo precisa de JavaScript ativado.</p></noscript>
+
+  <main id="principal">
+
+    <!-- ========== 1. CONFIGURAÇÃO ========== -->
+    <section class="passo" aria-labelledby="t-config">
+      <h2 id="t-config"><span class="num">1</span> Configuração</h2>
+      <p class="ajuda">
+        Cole sua chave da API do Google Gemini. Ela fica só neste navegador e é enviada apenas ao Google;
+        não está escrita no código.
+      </p>
+
+      <div class="campo">
+        <label for="chave">Chave da API (Gemini)</label>
+        <div class="linha">
+          <input id="chave" type="password" autocomplete="off" spellcheck="false" placeholder="Cole sua chave aqui">
+          <button type="button" id="btn-testar-chave" class="secundario">Testar chave</button>
         </div>
-
-        <div class="dropzone" id="dropzone">
-          <p class="dropzone__title">Arraste o print do e-mail aqui</p>
-          <p class="dropzone__hint" id="dropzone-hint">JPG, PNG ou WebP, até 10 MB. A imagem é reduzida para 1600 px e reencodada em JPEG (remove EXIF) antes de ir ao Gemini. Você também pode colar o texto.</p>
-          <div class="dropzone__actions">
-            <button type="button" class="btn btn-primary" id="pick-file-btn">Escolher arquivo</button>
-            <button type="button" class="btn" id="camera-btn">Usar câmera</button>
-            <button type="button" class="btn btn-ghost" id="use-example-image">Usar print de exemplo</button>
-          </div>
-          <input class="visually-hidden" type="file" id="file-input" accept="image/jpeg,image/png,image/webp" aria-label="Selecionar print do e-mail">
-          <input class="visually-hidden" type="file" id="camera-input" accept="image/*" capture="environment" aria-label="Tirar foto do e-mail">
-        </div>
-
-        <div class="preview" id="image-preview-wrap" hidden>
-          <img id="image-preview" class="preview__img" alt="Prévia do print do e-mail selecionado">
-          <div class="preview__info">
-            <p id="image-meta" class="muted small"></p>
-            <button type="button" class="btn btn-ghost btn-small" id="clear-image-btn">Remover imagem</button>
-          </div>
-        </div>
-
-        <label class="check" for="consent-check">
-          <input type="checkbox" id="consent-check">
-          <span>
-            Confirmo que tenho base legítima para usar este e-mail e que removi dados de terceiros desnecessários.
-            Entendo que a imagem será enviada ao Google Gemini e que o texto e o áudio (gravado ou enviado em arquivo, inclusive o de exemplo) serão enviados ao Groq (veja o painel de transparência).
-          </span>
+        <label class="marcador">
+          <input type="checkbox" id="lembrar">
+          Lembrar nesta aba (sessionStorage; some ao fechar a aba)
         </label>
-
-        <div class="actions-row">
-          <button type="button" class="btn btn-primary btn-large" id="analyze-btn" disabled>Ler print do e-mail</button>
-          <span class="muted small">Serviço 1 • Visão</span>
-        </div>
-
-        <div class="field mt-1">
-          <label class="field-label" for="email-paste">Ou cole o e-mail (assunto e corpo)</label>
-          <textarea id="email-paste" class="textarea" rows="6" placeholder="De: ...&#10;Assunto: ...&#10;&#10;Corpo do e-mail..."></textarea>
-          <p class="field-hint">Você pode colar o texto e gerar a triagem sem enviar imagem. O print é opcional.</p>
-          <button type="button" class="btn btn-ghost btn-small" id="use-example-text">Usar e-mail de exemplo</button>
-        </div>
-      </section>
-
-      <section class="card step" id="step-analysis" aria-labelledby="step-analysis-title">
-        <div class="step-head">
-          <span class="step-number" aria-hidden="true">2</span>
-          <div>
-            <h2 id="step-analysis-title">Conteúdo do e-mail</h2>
-            <p class="step-subtitle">O conteúdo é editável: corrija erros de leitura e complete o que faltar antes de gerar a triagem.</p>
-          </div>
-        </div>
-
-        <p class="muted" id="analysis-empty">Ainda não há conteúdo. Envie um print ou cole o e-mail no campo da etapa 1; o texto aparece aqui e pode ser editado.</p>
-        <div id="vision-refusal" hidden></div>
-
-        <div id="analysis-result" hidden>
-          <div class="analysis-meta">
-            <span class="chip" id="quality-chip">Qualidade: —</span>
-            <span class="chip chip--neutral" id="vision-model-chip">Gemini</span>
-            <span class="ai-badge">Gerado por IA • rascunho</span>
-          </div>
-
-          <div id="sensitive-alert" class="alert alert--danger" role="alert" hidden></div>
-          <div id="analysis-warnings" class="notes" hidden></div>
-
-          <label class="field-label" for="extracted-text">E-mail (editável)</label>
-          <p class="field-hint" id="extracted-hint">Corrija erros de leitura e complete assunto/corpo antes de gerar a triagem. <span id="char-count">0 caracteres</span></p>
-          <textarea id="extracted-text" class="textarea" rows="10" spellcheck="true" aria-describedby="extracted-hint"></textarea>
-
-          <div class="analysis-grid">
-            <section aria-labelledby="analysis-topics-title">
-              <h3 id="analysis-topics-title" class="h3-small">Elementos identificados</h3>
-              <ul class="tag-list" id="analysis-topics"></ul>
-            </section>
-            <section aria-labelledby="analysis-illegible-title">
-              <h3 id="analysis-illegible-title" class="h3-small">Trechos ilegíveis</h3>
-              <ul class="notes" id="analysis-illegible"></ul>
-            </section>
-          </div>
-
-          <div class="field">
-            <label class="field-label" for="tone-select">Tom da resposta</label>
-            <select id="tone-select" class="input">
-              <option value="formal">Formal</option>
-              <option value="direto">Direto</option>
-              <option value="empatico">Empático</option>
-            </select>
-            <p class="field-hint">O rascunho será escrito neste tom. Você revisa antes de copiar.</p>
-          </div>
-          <div class="actions-row">
-            <button type="button" class="btn btn-primary btn-large" id="generate-btn" disabled>Gerar triagem</button>
-            <span class="muted small">Serviço 2 • Texto (Groq)</span>
-          </div>
-        </div>
-      </section>
-
-      <section class="card step" id="step-study" aria-labelledby="step-study-title">
-        <div class="step-head">
-          <span class="step-number" aria-hidden="true">3</span>
-          <div>
-            <h2 id="step-study-title">Triagem e resposta</h2>
-            <p class="step-subtitle">Resumo, intenção, urgência, ações e rascunho de resposta com a fonte de cada item.</p>
-          </div>
-        </div>
-
-        <p class="muted" id="study-empty">Depois de colar o e-mail ou ler o print, clique em “Gerar triagem”. Tudo o que aparecer aqui é um rascunho de IA e precisa da sua revisão.</p>
-        <div id="study-refusal" hidden></div>
-
-        <div id="study-result" hidden>
-          <div class="study-toolbar">
-            <span class="ai-badge">Gerado por IA • rascunho</span>
-            <span class="muted small" id="study-meta"></span>
-          </div>
-
-          <div class="tabs" id="study-tabs" role="tablist" aria-label="Seções da triagem">
-            <button type="button" class="tab is-active" role="tab" id="tab-btn-summary" aria-controls="tab-summary" aria-selected="true" data-tab="summary">Resumo</button>
-            <button type="button" class="tab" role="tab" id="tab-btn-flashcards" aria-controls="tab-flashcards" aria-selected="false" tabindex="-1" data-tab="flashcards">Ações</button>
-            <button type="button" class="tab" role="tab" id="tab-btn-draft" aria-controls="tab-draft" aria-selected="false" tabindex="-1" data-tab="draft">Resposta</button>
-            <button type="button" class="tab" role="tab" id="tab-btn-glossary" aria-controls="tab-glossary" aria-selected="false" tabindex="-1" data-tab="glossary">Triagem</button>
-            <button type="button" class="tab" role="tab" id="tab-btn-gaps" aria-controls="tab-gaps" aria-selected="false" tabindex="-1" data-tab="gaps">Faltantes</button>
-          </div>
-
-          <div id="tab-summary" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-summary"></div>
-          <div id="tab-flashcards" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-flashcards" hidden></div>
-          <div id="tab-draft" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-draft" hidden></div>
-          <div id="tab-glossary" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-glossary" hidden></div>
-          <div id="tab-gaps" class="tab-panel" role="tabpanel" aria-labelledby="tab-btn-gaps" hidden></div>
-
-          <div class="review-box">
-            <label class="check" for="review-check">
-              <input type="checkbox" id="review-check">
-              <span>Revisei o conteúdo e entendo que ele é um rascunho gerado por IA, que pode conter erros, omissões ou viés.</span>
-            </label>
-            <div class="actions-row">
-              <button type="button" class="btn" id="export-md" disabled>Exportar Markdown</button>
-              <button type="button" class="btn" id="export-json" disabled>Exportar JSON</button>
-            </div>
-            <p class="muted small">A exportação é liberada só depois da revisão humana.</p>
-          </div>
-        </div>
-      </section>
-
-      <section class="card step" id="step-audio" aria-labelledby="step-audio-title">
-        <div class="step-head">
-          <span class="step-number" aria-hidden="true">4</span>
-          <div>
-            <h2 id="step-audio-title">Instrução por voz</h2>
-            <p class="step-subtitle">Grave ou envie uma instrução. O áudio é transcrito e usado para ajustar o rascunho de resposta (etapa 3) com base no e-mail. Gere a triagem antes.</p>
-          </div>
-        </div>
-
-        <div class="alert alert--info">
-          <strong>Antes de gravar:</strong> o áudio vai para o Groq (Whisper) para transcrição. Não grave dados de terceiros. O áudio não é salvo no histórico, mas a transcrição sim.
-        </div>
-
-        <div class="audio-controls">
-          <button type="button" class="btn btn-primary" id="record-btn">Gravar instrução</button>
-          <button type="button" class="btn btn-danger" id="stop-record-btn" hidden>Parar gravação</button>
-          <span class="record-dot" id="record-indicator" hidden aria-hidden="true"></span>
-          <span class="record-timer" id="record-timer">00:00</span>
-          <span class="muted small">limite de 2 minutos</span>
-        </div>
-
-        <div class="actions-row">
-          <button type="button" class="btn btn-ghost" id="audio-upload-btn">Enviar arquivo de áudio</button>
-          <button type="button" class="btn btn-ghost" id="use-example-audio">Usar áudio de exemplo</button>
-          <input class="visually-hidden" type="file" id="audio-upload" accept="audio/*" aria-label="Selecionar arquivo de áudio">
-        </div>
-
-        <div id="audio-preview-wrap" hidden>
-          <audio id="audio-preview" controls preload="metadata"></audio>
-          <div class="actions-row">
-            <span id="audio-meta" class="muted small"></span>
-            <button type="button" class="btn btn-ghost btn-small" id="clear-audio-btn">Remover áudio</button>
-            <button type="button" class="btn btn-primary" id="transcribe-btn" disabled>Transcrever instrução</button>
-          </div>
-        </div>
-
-        <div id="audio-notes" class="notes" hidden></div>
-        <div id="audio-sensitive-alert" class="alert alert--danger" role="alert" hidden></div>
-
-        <label class="field-label" for="transcript">Transcrição (editável)</label>
-        <p class="field-hint">Confira o que foi entendido antes de aplicar a instrução. Corrija erros de sotaque, ruído ou nomes próprios.</p>
-        <textarea id="transcript" class="textarea" rows="4" placeholder="A transcrição aparece aqui depois de enviar o áudio."></textarea>
-
-        <div class="actions-row">
-          <button type="button" class="btn btn-primary btn-large" id="ask-btn">Aplicar instrução</button>
-          <span class="muted small">Serviços 3 + 2 • Áudio e Texto</span>
-        </div>
-
-        <div id="answer-area" class="answer" aria-live="polite">
-          <p class="muted" id="answer-empty">O resumo do ajuste por voz (citação, dados faltantes e avisos) aparece aqui; o rascunho ajustado fica na aba "Resposta" da triagem.</p>
-        </div>
-      </section>
-
-    </div>
-
-    <aside class="sidebar" aria-label="Histórico e transparência">
-      <section class="card" aria-labelledby="history-title">
-        <div class="card-head">
-          <h2 id="history-title">Histórico</h2>
-        </div>
-        <p class="muted small">Fica só neste navegador (localStorage). Em computador compartilhado, limpe ao terminar.</p>
-        <div class="actions-row actions-row--wrap">
-          <button type="button" class="btn btn-ghost btn-small" id="export-history">Exportar Markdown</button>
-          <button type="button" class="btn btn-ghost btn-small" id="export-history-json">Exportar JSON</button>
-          <button type="button" class="btn btn-ghost btn-small btn-danger-text" id="clear-history">Limpar</button>
-        </div>
-        <p id="history-empty" class="muted">Nenhuma atividade registrada ainda.</p>
-        <ol id="history-list" class="history-list"></ol>
-      </section>
-
-      <section class="card" id="transparency-panel" aria-labelledby="transparency-title" tabindex="-1">
-        <h2 id="transparency-title">Transparência</h2>
-        <p class="muted small">O que sai do seu navegador, para quem e quando. Nunca enviamos conteúdo para um servidor nosso.</p>
-        <ul class="flow-list">
-          <li><strong>Imagem → Google Gemini</strong> — extração de texto. <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Política do Google</a></li>
-          <li><strong>Texto e pergunta → Groq</strong> — triagem e resposta. <a href="https://groq.com/privacy-policy/" target="_blank" rel="noopener noreferrer">Política da Groq</a></li>
-          <li><strong>Áudio → Groq</strong> — transcrição (Whisper). <a href="https://groq.com/privacy-policy/" target="_blank" rel="noopener noreferrer">Política da Groq</a></li>
-        </ul>
-        <h3 class="h3-small">Log de auditoria</h3>
-        <p class="muted small">Serviço, ação, tamanho, hora e status — sem conteúdo.</p>
-        <p id="audit-empty" class="muted">Nenhum envio registrado.</p>
-        <ul id="audit-list" class="audit-list"></ul>
-        <button type="button" class="btn btn-ghost btn-small" id="clear-audit">Limpar log</button>
-      </section>
-    </aside>
-  </div>
-</main>
-
-<footer class="site-footer">
-  <p id="ai-disclaimer-footer" class="footer-disclaimer">Conteúdo gerado por IA pode conter erros. Revise antes de copiar ou enviar. O app não envia e-mails automaticamente e não substitui orientação médica, jurídica ou financeira.</p>
-  <p class="muted small footer-links">
-    <a href="https://console.groq.com/docs" target="_blank" rel="noopener noreferrer">Documentação Groq</a>
-    <span aria-hidden="true">·</span>
-    <a href="https://ai.google.dev/gemini-api/docs" target="_blank" rel="noopener noreferrer">Documentação Gemini</a>
-    <span aria-hidden="true">·</span>
-    <span id="app-version">EcoMail Triagem v1.0.0</span>
-    <span aria-hidden="true">·</span>
-    <span>Projeto acadêmico sem backend</span>
-  </p>
-</footer>
-
-<dialog id="onboarding-modal" class="dialog" aria-labelledby="onboarding-title">
-  <div class="dialog__head">
-    <h2 id="onboarding-title">Bem-vindo ao EcoMail Triagem</h2>
-  </div>
-  <div class="dialog__body">
-    <p>Transforme um e-mail (texto ou print) em uma triagem acionável e um rascunho de resposta revisável — com a fonte à vista, [completar] nos dados ausentes e revisão humana.</p>
-
-    <h3>Três serviços de IA, três tipos de entrada</h3>
-    <ul class="plain-list">
-      <li><strong>Visão (Google Gemini):</strong> lê o print e extrai o e-mail.</li>
-      <li><strong>Texto (Groq):</strong> classifica o e-mail e redige a resposta a partir do conteúdo.</li>
-      <li><strong>Áudio (Groq Whisper):</strong> transcreve a instrução que você falar.</li>
-    </ul>
-
-    <h3>Suas chaves, seu controle</h3>
-    <p>Você informa suas próprias chaves de teste em Configurações. Elas ficam apenas nesta aba do navegador (<em>sessionStorage</em>) e somem ao fechar. Não temos servidor.</p>
-
-    <h3>IA com limites explícitos</h3>
-    <p>Todo conteúdo aqui é um <strong>rascunho gerado por IA</strong> e pode conter erros, omissões ou viés. Revise antes de copiar ou enviar. O app não envia e-mails automaticamente, não cria phishing/impersonação/spam e não dá orientação médica, jurídica ou financeira. Dados sensíveis são detectados e podem ser mascarados antes do envio ao modelo de texto.</p>
-    <p class="muted small">Fluxo de dados: a imagem vai ao Google Gemini; o texto e as perguntas ao Groq; o áudio ao Groq. Nada é armazenado em servidor nosso. O histórico fica neste navegador e pode ser apagado.</p>
-  </div>
-  <div class="dialog__actions">
-    <button type="button" class="btn btn-primary" id="onboarding-ok">Entendi</button>
-  </div>
-</dialog>
-
-<dialog id="settings-modal" class="dialog" aria-labelledby="settings-title">
-  <div class="dialog__head">
-    <h2 id="settings-title">Configurações de chaves</h2>
-    <button type="button" class="dialog-close" id="close-settings" aria-label="Fechar configurações">×</button>
-  </div>
-  <div class="dialog__body">
-    <div class="alert alert--warning">
-      Use chaves de teste, com limite de gasto. Elas ficam apenas neste navegador e não são enviadas a nenhum servidor nosso. Não use chaves de produção.
-    </div>
-
-    <div class="field">
-      <label class="field-label" for="key-groq">Chave da Groq (texto e áudio)</label>
-      <div class="field-inline">
-        <input class="input" id="key-groq" type="password" autocomplete="off" spellcheck="false" placeholder="gsk_..." aria-describedby="key-groq-hint">
-        <button type="button" class="btn btn-ghost" id="toggle-groq" aria-pressed="false">Mostrar</button>
+        <p id="status-chave" class="status" role="status" aria-live="polite"></p>
       </div>
-      <p class="field-hint" id="key-groq-hint">Nenhuma chave salva nesta aba.</p>
-      <div class="actions-row actions-row--wrap">
-        <button type="button" class="btn" id="test-groq">Testar Groq</button>
-        <a class="btn btn-ghost" href="https://console.groq.com/keys" target="_blank" rel="noopener noreferrer">Obter chave</a>
+
+      <details class="detalhes">
+        <summary>Modelos de IA (avançado)</summary>
+        <div class="grade-modelos">
+          <div class="campo">
+            <label for="modelo-texto">Análise de texto (LLM)</label>
+            <input id="modelo-texto" type="text" spellcheck="false">
+          </div>
+          <div class="campo">
+            <label for="modelo-visao">Foto → texto (visão/OCR)</label>
+            <input id="modelo-visao" type="text" spellcheck="false">
+          </div>
+          <div class="campo">
+            <label for="modelo-stt">Ditado (voz → texto)</label>
+            <input id="modelo-stt" type="text" spellcheck="false">
+          </div>
+          <div class="campo">
+            <label for="modelo-tts">Leitura em voz alta (texto → voz)</label>
+            <input id="modelo-tts" type="text" spellcheck="false">
+          </div>
+        </div>
+        <button type="button" id="btn-restaurar-modelos" class="secundario pequeno">Restaurar modelos padrão</button>
+      </details>
+    </section>
+
+    <!-- ========== 2. ENTRADA ========== -->
+    <section class="passo" aria-labelledby="t-entrada">
+      <h2 id="t-entrada"><span class="num">2</span> Entrada do texto</h2>
+
+      <div class="abas" role="tablist" aria-label="Forma de entrada">
+        <button type="button" role="tab" id="aba-digitar" aria-controls="painel-digitar" aria-selected="true">Digitar / colar</button>
+        <button type="button" role="tab" id="aba-foto" aria-controls="painel-foto" aria-selected="false" tabindex="-1">Foto (OCR)</button>
+        <button type="button" role="tab" id="aba-voz" aria-controls="painel-voz" aria-selected="false" tabindex="-1">Voz (ditado)</button>
       </div>
-    </div>
 
-    <div class="field">
-      <label class="field-label" for="key-gemini">Chave do Google Gemini (visão)</label>
-      <div class="field-inline">
-        <input class="input" id="key-gemini" type="password" autocomplete="off" spellcheck="false" placeholder="AIza..." aria-describedby="key-gemini-hint">
-        <button type="button" class="btn btn-ghost" id="toggle-gemini" aria-pressed="false">Mostrar</button>
+      <div role="tabpanel" id="painel-digitar" aria-labelledby="aba-digitar" class="painel">
+        <p class="ajuda">Digite ou cole o texto diretamente no editor abaixo.</p>
       </div>
-      <p class="field-hint" id="key-gemini-hint">Nenhuma chave salva nesta aba.</p>
-      <div class="actions-row actions-row--wrap">
-        <button type="button" class="btn" id="test-gemini">Testar Gemini</button>
-        <a class="btn btn-ghost" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Obter chave</a>
+
+      <div role="tabpanel" id="painel-foto" aria-labelledby="aba-foto" class="painel" hidden>
+        <p class="ajuda">Envie uma foto de texto impresso ou manuscrito (JPG, PNG ou WebP, até 4 MB). A IA transcreve e o resultado vai para o editor.</p>
+        <p class="aviso-envio" role="note">
+          <strong>Atenção:</strong> a imagem é enviada ao Google antes de qualquer verificação.
+          Não envie documentos de identidade, laudos ou dados de terceiros.
+        </p>
+        <label class="marcador">
+          <input type="checkbox" id="ciente-foto">
+          Entendi
+        </label>
+        <div class="campo">
+          <label for="arquivo-imagem">Imagem com texto</label>
+          <input id="arquivo-imagem" type="file" accept="image/jpeg,image/png,image/webp">
+        </div>
+        <img id="previa-imagem" class="previa" alt="Pré-visualização da imagem escolhida" hidden>
+        <button type="button" id="btn-ocr" class="primario" disabled>Transcrever imagem</button>
+        <p id="status-ocr" class="status" role="status" aria-live="polite"></p>
+        <p id="erro-ocr" class="erro" role="alert" hidden></p>
       </div>
-    </div>
 
-    <p class="settings-status" id="settings-status" aria-live="polite"></p>
-  </div>
-  <div class="dialog__actions">
-    <button type="button" class="btn btn-danger-text" id="forget-keys">Esquecer chaves</button>
-    <button type="button" class="btn btn-primary" id="save-keys">Salvar chaves</button>
-  </div>
-</dialog>
+      <div role="tabpanel" id="painel-voz" aria-labelledby="aba-voz" class="painel" hidden>
+        <p class="ajuda">Grave até 60 segundos ou envie um arquivo de áudio. A IA transcreve a fala e o resultado vai para o editor.</p>
+        <p class="aviso-envio" role="note">
+          <strong>Atenção:</strong> o áudio é enviado ao Google antes de qualquer verificação.
+          Não envie documentos de identidade, laudos ou dados de terceiros.
+        </p>
+        <label class="marcador">
+          <input type="checkbox" id="ciente-voz">
+          Entendi
+        </label>
+        <div class="linha quebra">
+          <button type="button" id="btn-gravar" class="secundario" disabled>Gravar</button>
+          <span id="tempo-gravacao" class="tempo" aria-hidden="true">0:00</span>
+        </div>
+        <div class="campo">
+          <label for="arquivo-audio">Ou envie um arquivo de áudio</label>
+          <input id="arquivo-audio" type="file" accept="audio/*">
+        </div>
+        <audio id="previa-audio" controls hidden></audio>
+        <button type="button" id="btn-transcrever" class="primario" disabled>Transcrever áudio</button>
+        <p id="status-voz" class="status" role="status" aria-live="polite"></p>
+        <p id="erro-voz" class="erro" role="alert" hidden></p>
+      </div>
 
-<dialog id="howto-modal" class="dialog" aria-labelledby="howto-title">
-  <div class="dialog__head">
-    <h2 id="howto-title">Como funciona</h2>
-    <button type="button" class="dialog-close" id="close-howto" aria-label="Fechar">×</button>
-  </div>
-  <div class="dialog__body">
-    <h3>O que o app faz</h3>
-    <ul class="plain-list">
-      <li>Lê um print/foto do e-mail com visão computacional (Gemini).</li>
-      <li>Gera resumo, intenção, urgência, ações e rascunho de resposta com citações do e-mail (Groq).</li>
-      <li>Transcreve uma instrução falada (Groq Whisper) e ajusta a resposta com base no e-mail.</li>
-      <li>Mantém um histórico local com status, exportação e limpeza.</li>
+      <!-- Editor único: todas as entradas desembocam aqui -->
+      <div class="campo editor">
+        <label for="texto">Texto a revisar</label>
+        <textarea id="texto" rows="10" spellcheck="true" placeholder="Digite, cole ou transcreva o texto aqui…"></textarea>
+        <div class="linha entre">
+          <span id="contador" class="contador" aria-live="polite">0 / 8000</span>
+          <button type="button" id="btn-limpar" class="secundario pequeno">Limpar</button>
+        </div>
+        <p id="aviso-transcricao" class="aviso" hidden></p>
+      </div>
+
+      <div class="campo">
+        <label for="objetivo">Objetivo / contexto (opcional; também passa pela verificação de dados sensíveis)</label>
+        <input id="objetivo" type="text" maxlength="200" placeholder="Ex.: e-mail formal para um cliente; redação no estilo ENEM">
+      </div>
+
+      <button type="button" id="btn-analisar" class="primario grande">Analisar e revisar</button>
+      <p id="status-analise" class="status" role="status" aria-live="polite"></p>
+      <p id="erro-analise" class="erro" role="alert" hidden></p>
+    </section>
+
+    <!-- ========== 3. VERIFICAÇÃO ÉTICA LOCAL ========== -->
+    <section class="passo" id="passo-etica" aria-labelledby="t-etica" hidden>
+      <h2 id="t-etica"><span class="num">3</span> Verificação de dados sensíveis</h2>
+      <div id="alerta-dados" class="alerta" role="alert" tabindex="-1">
+        <p><strong>Encontramos dados que parecem pessoais ou sensíveis no texto:</strong></p>
+        <ul id="lista-dados"></ul>
+        <p>Se você enviar assim para análise, esses dados irão para o Google Gemini. Recomendamos mascará-los. Isso vale também para o campo Objetivo / contexto e para textos vindos de foto ou voz.</p>
+        <div class="linha quebra">
+          <button type="button" id="btn-mascarar" class="primario">Mascarar automaticamente e analisar</button>
+          <button type="button" id="btn-enviar-assim" class="secundario">Enviar mesmo assim</button>
+          <button type="button" id="btn-voltar" class="secundario">Voltar e editar</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 4. RESULTADO ========== -->
+    <section class="passo" id="passo-resultado" aria-labelledby="t-resultado" hidden>
+      <h2 id="t-resultado"><span class="num">4</span> Resultado da análise</h2>
+      <div id="resultado-conteudo"></div>
+
+      <div id="bloco-final" hidden>
+        <h3>Texto final (editável) <span class="selo">Gerado por IA</span></h3>
+        <p class="ajuda">Começa igual ao original. Use “Aceitar” nas sugestões acima para aplicar cada uma aqui, ou use a versão revisada completa.</p>
+        <label for="texto-final" class="sr-only">Texto final</label>
+        <textarea id="texto-final" rows="10"></textarea>
+        <div class="linha quebra">
+          <button type="button" id="btn-versao-revisada" class="secundario pequeno">Usar versão revisada completa</button>
+          <button type="button" id="btn-voltar-original" class="secundario pequeno">Voltar ao original</button>
+        </div>
+        <p class="ajuda">“Usar versão revisada completa” substitui tudo o que está no texto final, inclusive suas edições e as sugestões já aceitas.</p>
+        <p id="status-final" class="status" role="status" aria-live="polite"></p>
+
+        <div class="linha quebra">
+          <button type="button" id="btn-ouvir" class="secundario">Ouvir versão revisada (voz IA)</button>
+          <button type="button" id="btn-ouvir-navegador" class="secundario">Voz do navegador (não é IA da API)</button>
+          <button type="button" id="btn-parar-voz" class="secundario pequeno">Parar</button>
+        </div>
+        <p id="status-tts" class="status" role="status" aria-live="polite"></p>
+        <p id="erro-tts" class="erro" role="alert" hidden></p>
+        <audio id="audio-tts" controls hidden></audio>
+      </div>
+    </section>
+
+    <!-- ========== 5. REVISÃO HUMANA ========== -->
+    <section class="passo" id="passo-revisao" aria-labelledby="t-revisao" hidden>
+      <h2 id="t-revisao"><span class="num">5</span> Revisão humana obrigatória</h2>
+      <label class="marcador">
+        <input type="checkbox" id="confirmou-revisao">
+        Li e revisei o texto gerado pela IA e assumo a responsabilidade pelo uso.
+      </label>
+      <div class="linha quebra">
+        <button type="button" id="btn-copiar" class="primario" disabled>Copiar</button>
+        <button type="button" id="btn-baixar" class="secundario" disabled>Baixar .txt</button>
+      </div>
+      <p id="status-saida" class="status" role="status" aria-live="polite"></p>
+    </section>
+
+    <!-- ========== 6. HISTÓRICO ========== -->
+    <section class="passo" aria-labelledby="t-historico">
+      <h2 id="t-historico"><span class="num">6</span> Histórico da sessão</h2>
+      <p class="ajuda">Guardado apenas neste navegador (sessionStorage). Some ao fechar a aba.</p>
+      <ul id="lista-historico" class="historico"></ul>
+      <p id="historico-vazio" class="ajuda">Nenhuma análise nesta sessão ainda.</p>
+      <button type="button" id="btn-limpar-historico" class="secundario pequeno">Limpar todo o histórico</button>
+    </section>
+  </main>
+
+  <footer class="rodape">
+    <p>TextAI — projeto acadêmico (Sprint III). Conteúdo gerado por IA: sempre revise antes de usar.</p>
+  </footer>
+
+  <!-- Modal "Como funciona / limites" -->
+  <dialog id="modal-como" aria-labelledby="t-modal">
+    <h2 id="t-modal">Como funciona e limites</h2>
+    <h3>O que é enviado e para quem</h3>
+    <p>Texto, imagem ou áudio que você usar são enviados diretamente do seu navegador ao <strong>Google Gemini</strong>, com a chave que você informou. Não existe servidor do TextAI: nada passa por nós.</p>
+    <p><strong>Foto e áudio vão ao Google antes de qualquer verificação.</strong> A checagem local de dados sensíveis (CPF, e-mail, telefone etc.) roda sobre o texto e o campo Objetivo / contexto antes da análise, e também sobre o texto transcrito de uma foto ou áudio, mas só depois que a imagem ou o áudio já foram enviados. Por isso, não envie documentos de identidade, laudos ou dados de terceiros.</p>
+    <h3>O que não é armazenado</h3>
+    <p>O TextAI não grava seus dados em servidor. A chave (se você pedir) e o histórico ficam só no <code>sessionStorage</code> desta aba e desaparecem ao fechá-la. Veja os termos do Google sobre o uso dos dados enviados à API.</p>
+    <h3>Escopo</h3>
+    <p>O TextAI só <strong>revisa</strong> textos que você já escreveu. Ele recusa criar conteúdo do zero, golpes, falsificação de documentos, discurso de ódio, assédio e fraude acadêmica (como “faça minha prova”).</p>
+    <h3>Limitações conhecidas</h3>
+    <ul>
+      <li><strong>OCR:</strong> manuscritos, fotos tremidas ou com pouca luz geram mais erros. Sempre confira a transcrição.</li>
+      <li><strong>Ditado:</strong> sotaques, ruído e termos técnicos podem ser transcritos errado.</li>
+      <li><strong>Revisão:</strong> a IA pode errar, sugerir mudanças desnecessárias ou refletir vieses de linguagem. A decisão final é sua. O texto final começa igual ao original: cada sugestão só entra se você clicar em “Aceitar”.</li>
+      <li><strong>Limites:</strong> texto até 8.000 caracteres, imagem até 4 MB, áudio até 60 s.</li>
     </ul>
+    <div class="linha fim"><button type="button" id="btn-fechar-modal" class="primario">Entendi</button></div>
+  </dialog>
 
-    <h3>O que ele não faz</h3>
-    <ul class="plain-list">
-      <li>Não envia e-mails automaticamente; o envio exige revisão humana.</li>
-      <li>Não cria phishing, impersonação ou spam.</li>
-      <li>Não dá diagnóstico médico, orientação jurídica ou recomendação financeira.</li>
-      <li>Não processa dados de terceiros sem base legítima.</li>
-      <li>Não garante acerto: o conteúdo é rascunho e pode alucinar.</li>
-    </ul>
-
-    <h3>Custos e privacidade</h3>
-    <p>Projeto acadêmico gratuito. O custo marginal é pago por você na sua conta do provedor, via chave de teste em free tier. Sem backend: as chaves ficam em <em>sessionStorage</em> e o histórico em <em>localStorage</em>, neste navegador.</p>
-
-    <h3>Limites técnicos</h3>
-    <ul class="plain-list">
-      <li>Imagem: até 10 MB, redimensionada para 1600 px e convertida em JPEG.</li>
-      <li>Áudio: até 2 minutos e 25 MB; transcrição editável.</li>
-      <li>Texto do e-mail: até 30 mil caracteres por geração.</li>
-      <li>Classificador de escopo e scanner de dados são heurísticos, não um moderador profissional.</li>
-    </ul>
-  </div>
-  <div class="dialog__actions">
-    <button type="button" class="btn btn-primary" id="close-howto-ok">Entendi</button>
-  </div>
-</dialog>
-
-<dialog id="sensitive-modal" class="dialog" aria-labelledby="sensitive-title">
-  <div class="dialog__head">
-    <h2 id="sensitive-title">Dados pessoais detectados</h2>
-  </div>
-  <div class="dialog__body">
-    <p>Antes de enviar ao Groq, encontramos possíveis dados pessoais. Você pode enviar com esses trechos mascarados ou cancelar o envio.</p>
-    <div id="sensitive-types" class="tag-list"></div>
-    <p class="field-hint">Prévia do que seria enviado, já mascarado:</p>
-    <div id="sensitive-preview" class="sensitive-preview"></div>
-  </div>
-  <div class="dialog__actions">
-    <button type="button" class="btn btn-ghost" id="sensitive-cancel">Cancelar</button>
-    <button type="button" class="btn btn-primary" id="sensitive-send">Enviar mascarado</button>
-  </div>
-</dialog>
-
-<dialog id="confirm-modal" class="dialog" aria-labelledby="confirm-title">
-  <div class="dialog__head">
-    <h2 id="confirm-title">Confirmar</h2>
-  </div>
-  <div class="dialog__body">
-    <p id="confirm-message"></p>
-  </div>
-  <div class="dialog__actions">
-    <button type="button" class="btn btn-ghost" id="confirm-cancel">Cancelar</button>
-    <button type="button" class="btn btn-primary" id="confirm-ok">Confirmar</button>
-  </div>
-</dialog>
-
-<div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="false"></div>
-
-<noscript>
-  <p class="noscript">O EcoMail Triagem precisa de JavaScript com ES Modules para funcionar. Ative o JavaScript ou use um navegador atualizado.</p>
-</noscript>
-
-<script type="module" src="./js/app.js"></script>
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>

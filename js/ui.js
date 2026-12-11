@@ -1,1039 +1,311 @@
-/**
- * Camada de UI do EcoMail Triagem.
- *
- * Regra de ouro: nenhum dado vindo de modelo é inserido com innerHTML.
- * Toda saída é construída com createElement/textContent.
- */
+// ui.js
+// Tudo que desenha ou mexe na tela: criação segura de elementos, abas, modal,
+// mensagens de status/erro, resultado da análise, diff e histórico.
+//
+// SEGURANÇA: todo texto vindo da IA ou do usuário é inserido com textContent
+// (função "criar" abaixo). Este arquivo nunca usa innerHTML com esses dados,
+// então HTML malicioso dentro de um texto aparece como texto comum, sem executar.
 
-import { formatBytes } from './utils.js';
-import { redact, SENSITIVE_TYPE_LABELS } from './ethics.js';
+import { ErroServico } from "./gemini.js";
 
-const SERVICE_LABELS = Object.freeze({
-  vision: 'Visão (Gemini)',
-  text: 'Texto (Groq)',
-  audio: 'Áudio (Groq)'
-});
+// ======================= Criação segura de elementos =======================
 
-const STATUS_LABELS = Object.freeze({
-  success: 'sucesso',
-  error: 'erro',
-  refused: 'recusado',
-  canceled: 'cancelado',
-  pending: 'pendente'
-});
-
-export function $(selector, root = document) {
-  return root.querySelector(selector);
-}
-
-export function $$(selector, root = document) {
-  return Array.from(root.querySelectorAll(selector));
-}
-
-/**
- * Cria um elemento com filhos seguros.
- * @param {string} tag
- * @param {{className?: string, text?: string, attrs?: Record<string, unknown>, children?: Array<Node|string>}} [options]
- */
-export function createEl(tag, options = {}) {
-  const node = document.createElement(tag);
-  if (options.className) node.className = options.className;
-  if (options.text !== undefined && options.text !== null) node.textContent = String(options.text);
-
-  if (options.attrs) {
-    for (const [key, value] of Object.entries(options.attrs)) {
-      if (value === false || value === null || value === undefined) continue;
-      node.setAttribute(key, value === true ? '' : String(value));
-    }
+// criar("div", { classe: "x", texto: "olá", aoClicar: fn, "aria-label": "..." }, filho1, filho2)
+export function criar(tag, opcoes = {}, ...filhos) {
+  const no = document.createElement(tag);
+  for (const [chave, valor] of Object.entries(opcoes)) {
+    if (valor === undefined || valor === null || valor === false) continue;
+    if (chave === "classe") no.className = valor;
+    else if (chave === "texto") no.textContent = valor; // textContent: nunca interpreta HTML
+    else if (chave.startsWith("ao")) no.addEventListener(chave.slice(2).toLowerCase(), valor); // aoClick -> "click"
+    else no.setAttribute(chave, valor === true ? "" : valor);
   }
-
-  if (options.children) {
-    for (const child of options.children) {
-      if (child === null || child === undefined) continue;
-      node.append(child instanceof Node ? child : document.createTextNode(String(child)));
-    }
+  for (const filho of filhos) {
+    if (filho === null || filho === undefined) continue;
+    no.append(typeof filho === "string" ? document.createTextNode(filho) : filho);
   }
-
-  return node;
+  return no;
 }
 
-export function clear(node) {
-  if (!node) return;
-  while (node.firstChild) node.removeChild(node.firstChild);
+export function esvaziar(no) {
+  while (no.firstChild) no.removeChild(no.firstChild);
 }
 
-export function openDialog(dialog) {
-  if (!dialog) return;
-  if (typeof dialog.showModal === 'function') {
-    if (!dialog.open) dialog.showModal();
+// ======================= Status e erros =======================
+
+// Mensagem de status (região aria-live). Texto vazio limpa.
+export function mostrarStatus(no, mensagem) {
+  no.textContent = mensagem || "";
+}
+
+// Mostra o erro de UM serviço na sua própria área. Os outros serviços não são afetados.
+export function mostrarErro(no, erro) {
+  if (erro instanceof ErroServico) {
+    no.textContent = erro.message; // já vem com o rótulo do serviço + causa
   } else {
-    dialog.setAttribute('open', '');
-    dialog.classList.add('is-open');
+    console.error(erro);
+    no.textContent = "Ocorreu um erro inesperado. Tente de novo.";
   }
-  const autofocus =
-    dialog.querySelector('[data-autofocus]') || dialog.querySelector('button, input, textarea, select, a[href]');
-  if (autofocus && typeof autofocus.focus === 'function') {
-    try {
-      autofocus.focus();
-    } catch {
-      /* foco é melhoria, não requisito */
+  no.hidden = false;
+}
+
+// Mostra uma mensagem de erro já pronta (para casos que não são ErroServico, como "sem texto").
+export function mostrarMensagemErro(no, mensagem) {
+  no.textContent = mensagem;
+  no.hidden = false;
+}
+
+export function limparErro(no) {
+  no.textContent = "";
+  no.hidden = true;
+}
+
+// ======================= Abas =======================
+
+// Abas acessíveis: clique e setas do teclado. "aoTrocar(idDaAba)" é opcional.
+export function iniciarAbas(listaAbas, aoTrocar) {
+  const abas = [...listaAbas.querySelectorAll('[role="tab"]')];
+
+  function selecionar(aba, foco) {
+    for (const outra of abas) {
+      const ativa = outra === aba;
+      outra.setAttribute("aria-selected", String(ativa));
+      outra.tabIndex = ativa ? 0 : -1;
+      document.getElementById(outra.getAttribute("aria-controls")).hidden = !ativa;
     }
-  }
-}
-
-export function closeDialog(dialog) {
-  if (!dialog) return;
-  if (typeof dialog.close === 'function' && dialog.open) {
-    dialog.close();
-  } else {
-    dialog.removeAttribute('open');
-    dialog.classList.remove('is-open');
-  }
-}
-
-export function scrollIntoView(element) {
-  if (!element || typeof element.scrollIntoView !== 'function') return;
-  const reduce =
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  element.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
-}
-
-export function toast(message, kind = 'info') {
-  const region = $('#toast-region');
-  if (!region) return;
-
-  const box = createEl('div', { className: `toast toast--${kind}` });
-  box.appendChild(createEl('p', { className: 'toast__message', text: message }));
-  const close = createEl('button', {
-    className: 'toast__close',
-    text: '×',
-    attrs: { type: 'button', 'aria-label': 'Fechar aviso' }
-  });
-  close.addEventListener('click', () => box.remove());
-  box.appendChild(close);
-  region.appendChild(box);
-
-  window.setTimeout(() => {
-    if (box.isConnected) box.remove();
-  }, 6500);
-}
-
-/**
- * Modal de confirmação genérico. Retorna Promise<boolean>.
- */
-export function confirmAction(options = {}) {
-  const dialog = $('#confirm-modal');
-  const titleEl = $('#confirm-title');
-  const messageEl = $('#confirm-message');
-  const okBtn = $('#confirm-ok');
-  const cancelBtn = $('#confirm-cancel');
-  if (!dialog || !titleEl || !messageEl || !okBtn || !cancelBtn) {
-    return Promise.resolve(window.confirm(options.message || 'Confirmar?'));
+    if (foco) aba.focus();
+    if (aoTrocar) aoTrocar(aba.id);
   }
 
-  titleEl.textContent = options.title || 'Confirmar';
-  messageEl.textContent = options.message || '';
-  okBtn.textContent = options.confirmLabel || 'Confirmar';
-  cancelBtn.textContent = options.cancelLabel || 'Cancelar';
-  okBtn.classList.toggle('btn-danger', Boolean(options.danger));
-  okBtn.classList.toggle('btn-primary', !options.danger);
-
-  return new Promise((resolve) => {
-    let settled = false;
-
-    const cleanup = () => {
-      okBtn.removeEventListener('click', finishOk);
-      cancelBtn.removeEventListener('click', finishCancel);
-      dialog.removeEventListener('close', finishCancel);
-    };
-
-    const finish = (value) => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      closeDialog(dialog);
-      resolve(value);
-    };
-
-    const finishOk = () => finish(true);
-    const finishCancel = () => finish(false);
-
-    okBtn.addEventListener('click', finishOk);
-    cancelBtn.addEventListener('click', finishCancel);
-    dialog.addEventListener('close', finishCancel);
-
-    openDialog(dialog);
-  });
-}
-
-/**
- * Modal de decisão sobre dados sensíveis. Retorna Promise<boolean>.
- * @param {{items: Array<{label: string, text: string, scan: {found: boolean, types: string[]}}>, actionLabel?: string}} options
- */
-export function requestSensitiveDecision(options = {}) {
-  const dialog = $('#sensitive-modal');
-  const typesEl = $('#sensitive-types');
-  const previewEl = $('#sensitive-preview');
-  const sendBtn = $('#sensitive-send');
-  const cancelBtn = $('#sensitive-cancel');
-  if (!dialog || !typesEl || !previewEl || !sendBtn || !cancelBtn) {
-    return Promise.resolve(false);
-  }
-
-  const items = Array.isArray(options.items) ? options.items : [];
-  const types = [];
-  for (const item of items) {
-    for (const type of item?.scan?.types || []) {
-      if (!types.includes(type)) types.push(type);
-    }
-  }
-
-  clear(typesEl);
-  for (const type of types) {
-    typesEl.appendChild(createEl('li', { text: SENSITIVE_TYPE_LABELS[type] || type }));
-  }
-
-  clear(previewEl);
-  for (const item of items) {
-    if (!item || !item.scan || !item.scan.found) continue;
-    previewEl.appendChild(createEl('h3', { text: item.label || 'Texto' }));
-    previewEl.appendChild(createEl('pre', { text: redact(String(item.text || '')).slice(0, 700) }));
-  }
-
-  sendBtn.textContent = options.actionLabel || 'Enviar mascarado';
-
-  return new Promise((resolve) => {
-    let settled = false;
-
-    const cleanup = () => {
-      sendBtn.removeEventListener('click', finishSend);
-      cancelBtn.removeEventListener('click', finishCancel);
-      dialog.removeEventListener('close', finishCancel);
-    };
-
-    const finish = (value) => {
-      if (settled) return;
-      settled = true;
-      cleanup();
-      closeDialog(dialog);
-      resolve(value);
-    };
-
-    const finishSend = () => finish(true);
-    const finishCancel = () => finish(false);
-
-    sendBtn.addEventListener('click', finishSend);
-    cancelBtn.addEventListener('click', finishCancel);
-    dialog.addEventListener('close', finishCancel);
-
-    openDialog(dialog);
-  });
-}
-
-function panelForTab(tab) {
-  const id = tab.getAttribute('aria-controls');
-  return id ? document.getElementById(id) : null;
-}
-
-function selectTab(tab, tabs, focus = true) {
-  for (const candidate of tabs) {
-    const selected = candidate === tab;
-    candidate.setAttribute('aria-selected', selected ? 'true' : 'false');
-    candidate.tabIndex = selected ? 0 : -1;
-    candidate.classList.toggle('is-active', selected);
-    const panel = panelForTab(candidate);
-    if (panel) panel.hidden = !selected;
-  }
-  if (focus) tab.focus();
-}
-
-export function initTabs(tablist) {
-  if (!tablist || tablist.dataset.tabsReady === '1') return;
-  const tabs = $$('[role="tab"]', tablist);
-  if (!tabs.length) return;
-  tablist.dataset.tabsReady = '1';
-
-  tabs.forEach((tab, index) => {
-    tab.addEventListener('click', () => selectTab(tab, tabs));
-    tab.addEventListener('keydown', (event) => {
-      let nextIndex = null;
-      if (event.key === 'ArrowRight') nextIndex = (index + 1) % tabs.length;
-      else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + tabs.length) % tabs.length;
-      else if (event.key === 'Home') nextIndex = 0;
-      else if (event.key === 'End') nextIndex = tabs.length - 1;
-      if (nextIndex === null) return;
-      event.preventDefault();
-      selectTab(tabs[nextIndex], tabs);
-    });
-  });
-}
-
-export function activateTab(tablist, name) {
-  if (!tablist) return;
-  const tabs = $$('[role="tab"]', tablist);
-  const target = tabs.find((tab) => tab.dataset.tab === name);
-  if (target) selectTab(target, tabs, false);
-}
-
-/**
- * Renderiza um bloco de status/erro/sucesso para um serviço.
- */
-export function setServiceStatus(element, options = {}) {
-  if (!element) return;
-  const state = options.state || 'info';
-  clear(element);
-  element.hidden = false;
-  element.dataset.state = state;
-  if (state === 'loading') element.setAttribute('aria-busy', 'true');
-  else element.removeAttribute('aria-busy');
-
-  const box = createEl('div', { className: `status status--${state}` });
-  if (state === 'error') box.setAttribute('role', 'alert');
-
-  if (options.title) box.appendChild(createEl('p', { className: 'status__title', text: options.title }));
-  if (options.message) box.appendChild(createEl('p', { className: 'status__message', text: options.message }));
-  if (options.hint) box.appendChild(createEl('p', { className: 'status__hint', text: options.hint }));
-  if (options.detail) box.appendChild(createEl('pre', { className: 'status__detail', text: String(options.detail) }));
-
-  const buttons = [];
-  if (options.retry && typeof options.retry.onClick === 'function') {
-    buttons.push({ label: options.retry.label || 'Tentar de novo', onClick: options.retry.onClick, primary: true });
-  }
-  for (const action of options.actions || []) {
-    if (action && typeof action.onClick === 'function') buttons.push(action);
-  }
-
-  if (buttons.length) {
-    const row = createEl('div', { className: 'status__actions' });
-    for (const action of buttons) {
-      const button = createEl('button', {
-        className: `btn btn-small ${action.primary ? 'btn-primary' : ''}`,
-        text: action.label,
-        attrs: { type: 'button' }
-      });
-      button.addEventListener('click', action.onClick);
-      row.appendChild(button);
-    }
-    box.appendChild(row);
-  }
-
-  element.appendChild(box);
-}
-
-export function clearServiceStatus(element) {
-  if (!element) return;
-  clear(element);
-  element.hidden = true;
-  delete element.dataset.state;
-  element.removeAttribute('aria-busy');
-}
-
-/* ------------------------------------------------------------------ */
-/* Renderização de conteúdo de IA                                      */
-/* ------------------------------------------------------------------ */
-
-function aiBadge() {
-  return createEl('span', { className: 'ai-badge', text: 'Gerado por IA • rascunho' });
-}
-
-function reviewButton() {
-  const button = createEl('button', {
-    className: 'btn btn-ghost btn-small',
-    text: 'Revisar',
-    attrs: { type: 'button', 'aria-label': 'Ir para a revisão humana do conteúdo' }
-  });
-  button.addEventListener('click', () => {
-    const check = $('#review-check');
-    if (!check) return;
-    scrollIntoView(check);
-    check.focus();
-  });
-  return button;
-}
-
-function aiBadgeRow() {
-  const row = createEl('div', { className: 'ai-badge-row' });
-  row.appendChild(aiBadge());
-  row.appendChild(reviewButton());
-  return row;
-}
-
-function citation(source) {
-  const wrap = createEl('div', { className: 'citation' });
-  const value = typeof source === 'string' ? source.trim() : '';
-  if (!value || /^não consta/i.test(value)) {
-    wrap.appendChild(createEl('span', { className: 'citation__empty', text: 'Fonte: não consta no e-mail' }));
-    return wrap;
-  }
-  wrap.appendChild(createEl('span', { className: 'citation__label', text: 'Fonte no e-mail' }));
-  wrap.appendChild(createEl('blockquote', { className: 'citation__quote', text: value }));
-  return wrap;
-}
-
-function notesList(items) {
-  const list = createEl('ul', { className: 'notes' });
-  for (const item of items) list.appendChild(createEl('li', { text: item }));
-  return list;
-}
-
-function safeArray(value) {
-  return Array.isArray(value) ? value : [];
-}
-
-function safeText(value, fallback = '') {
-  if (typeof value === 'string') return value.trim() ? value : fallback;
-  if (value === null || value === undefined) return fallback;
-  return String(value);
-}
-
-/** O "Revisei" está marcado? Mesma fonte de verdade da exportação (app.js: syncExport). */
-function isReviewed() {
-  return Boolean($('#review-check')?.checked);
-}
-
-/**
- * Habilita/desabilita "Copiar rascunho". Chamada pelo app.js junto com a exportação,
- * sempre que o "Revisei" muda ou o conteúdo é regerado.
- */
-export function setDraftCopyEnabled(enabled) {
-  const button = $('#copy-draft-btn');
-  if (!button) return;
-  button.disabled = !enabled;
-  button.title = enabled ? '' : 'Marque "Revisei o conteúdo" para liberar a cópia.';
-  const hint = $('#copy-draft-hint');
-  if (hint) hint.hidden = Boolean(enabled);
-}
-
-async function copyDraftToClipboard(draft) {
-  // Defesa em profundidade: a checagem não depende só do atributo disabled.
-  if (!isReviewed()) {
-    toast('Marque "Revisei o conteúdo" antes de copiar o rascunho.', 'warning');
-    $('#review-check')?.focus();
-    return;
-  }
-  try {
-    await navigator.clipboard.writeText(draft);
-    toast('Rascunho copiado. Revise antes de enviar.', 'success');
-  } catch {
-    const area = document.createElement('textarea');
-    area.value = draft;
-    area.style.position = 'fixed';
-    area.style.opacity = '0';
-    document.body.appendChild(area);
-    area.select();
-    try { document.execCommand('copy'); toast('Rascunho copiado. Revise antes de enviar.', 'success'); }
-    catch { toast('Não foi possível copiar. Selecione o texto manualmente.', 'error'); }
-    area.remove();
-  }
-}
-
-/**
- * Renderiza a aba "Resposta" (rascunho). Se `adjustment` vier preenchido, o rascunho foi
- * ajustado pela instrução de voz e isso aparece em destaque, com selo de IA.
- */
-export function renderDraft(triage, adjustment = null) {
-  const replyPanel = $('#tab-draft');
-  if (!replyPanel) return;
-  clear(replyPanel);
-  if (!triage || typeof triage !== 'object') return;
-
-  replyPanel.appendChild(aiBadgeRow());
-  replyPanel.appendChild(createEl('h3', { text: 'Rascunho de resposta' }));
-
-  if (adjustment && typeof adjustment === 'object') {
-    const banner = createEl('div', { className: 'alert alert--info', attrs: { role: 'status' } });
-    banner.appendChild(createEl('strong', { text: 'Rascunho ajustado pela instrução de voz' }));
-    banner.appendChild(createEl('span', { className: 'ai-badge', text: 'Gerado por IA • rascunho' }));
-    if (adjustment.instruction) {
-      banner.appendChild(createEl('p', { className: 'small', text: `Instrução aplicada: ${safeText(adjustment.instruction)}` }));
-    }
-    banner.appendChild(
-      createEl('p', { className: 'small', text: 'O "Revisei" foi desmarcado: revise este novo rascunho antes de copiar ou exportar.' })
-    );
-    replyPanel.appendChild(banner);
-    if (adjustment.grounded === false) {
-      replyPanel.appendChild(
-        createEl('div', {
-          className: 'alert alert--warning',
-          text: 'O ajuste não foi totalmente sustentado pelo e-mail. Trate como não confirmado.'
-        })
-      );
-    }
-  }
-
-  replyPanel.appendChild(
-    createEl('p', {
-      className: 'muted small',
-      text: 'Revise o tom, os dados e os trechos [completar] antes de copiar. O app não envia e-mails.'
-    })
-  );
-  const draft = safeText(triage.draftReply, '');
-  if (!draft) {
-    replyPanel.appendChild(createEl('p', { className: 'muted', text: 'O modelo não gerou um rascunho.' }));
-  } else {
-    const box = createEl('div', { className: 'draft-box' });
-    box.appendChild(createEl('p', { className: 'prose draft-text', text: draft }));
-    const copy = createEl('button', {
-      className: 'btn btn-small btn-primary',
-      text: 'Copiar rascunho',
-      attrs: { type: 'button', id: 'copy-draft-btn', disabled: true }
-    });
-    copy.addEventListener('click', () => copyDraftToClipboard(draft));
-    box.appendChild(copy);
-    box.appendChild(
-      createEl('p', {
-        className: 'field-hint',
-        text: 'A cópia é liberada depois de marcar "Revisei o conteúdo".',
-        attrs: { id: 'copy-draft-hint' }
-      })
-    );
-    replyPanel.appendChild(box);
-    setDraftCopyEnabled(isReviewed());
-  }
-
-  if (adjustment) {
-    const gaps = safeArray(adjustment.gaps).map((gap) => safeText(gap)).filter(Boolean);
-    if (gaps.length) {
-      replyPanel.appendChild(createEl('h3', { text: 'Dados que faltam no ajuste' }));
-      replyPanel.appendChild(notesList(gaps));
-    }
-    replyPanel.appendChild(citation(adjustment.citation));
-    const warnings = safeArray(adjustment.warnings).map((warning) => safeText(warning)).filter(Boolean);
-    if (warnings.length) {
-      replyPanel.appendChild(createEl('h3', { text: 'Avisos do ajuste' }));
-      replyPanel.appendChild(notesList(warnings));
-    }
-  }
-}
-
-export function renderTriage(triage, adjustment = null) {
-  const summaryPanel = $('#tab-summary');
-  const actionsPanel = $('#tab-flashcards');
-  const triagePanel = $('#tab-glossary');
-  const gapsPanel = $('#tab-gaps');
-  for (const panel of [summaryPanel, actionsPanel, triagePanel, gapsPanel]) clear(panel);
-  renderDraft(triage, adjustment);
-
-  if (!triage || typeof triage !== 'object') return;
-
-  const chip = (label, value, kind = '') => {
-    const item = createEl('span', { className: `chip ${kind}`.trim() });
-    item.textContent = `${label}: ${value || '—'}`;
-    return item;
-  };
-
-  /* Resumo + classificação */
-  if (summaryPanel) {
-    summaryPanel.appendChild(aiBadgeRow());
-    summaryPanel.appendChild(createEl('h3', { text: 'Resumo do e-mail' }));
-    summaryPanel.appendChild(
-      createEl('p', { className: 'prose', text: safeText(triage.summary, 'não consta no e-mail') })
-    );
-
-    const chips = createEl('div', { className: 'analysis-meta' });
-    chips.appendChild(chip('Intenção', safeText(triage.intent, 'outro'), 'chip--intent'));
-    chips.appendChild(chip('Tom do remetente', safeText(triage.senderTone, 'neutro'), 'chip--tone'));
-    chips.appendChild(chip('Urgência', safeText(triage.urgency, 'baixa'), `chip--urgency-${safeText(triage.urgency, 'baixa')}`));
-    summaryPanel.appendChild(chips);
-
-    if (triage.urgencyReason) {
-      summaryPanel.appendChild(
-        createEl('p', { className: 'field-hint', text: `Urgência: ${safeText(triage.urgencyReason)}` })
-      );
-    }
-    if (triage.intentEvidence) summaryPanel.appendChild(citation(triage.intentEvidence));
-    if (triage.toneEvidence) summaryPanel.appendChild(citation(triage.toneEvidence));
-
-    const warnings = safeArray(triage.warnings);
-    if (warnings.length) {
-      summaryPanel.appendChild(createEl('h3', { text: 'Avisos do modelo' }));
-      summaryPanel.appendChild(notesList(warnings.map((item) => safeText(item))));
-    }
-  }
-
-  /* Ações recomendadas */
-  if (actionsPanel) {
-    actionsPanel.appendChild(aiBadgeRow());
-    actionsPanel.appendChild(createEl('h3', { text: 'Ações recomendadas' }));
-    const actions = safeArray(triage.flashcards);
-    if (!actions.length) {
-      actionsPanel.appendChild(createEl('p', { className: 'muted', text: 'Nenhuma ação foi sugerida.' }));
-    }
-    actions.forEach((action, index) => {
-      const article = createEl('article', { className: 'study-card' });
-      article.appendChild(createEl('h4', { text: `${index + 1}. ${safeText(action?.question, 'Ação')}` }));
-      article.appendChild(
-        createEl('p', { className: 'prose', text: safeText(action?.answer, 'não consta no e-mail') })
-      );
-      article.appendChild(citation(action?.source));
-      actionsPanel.appendChild(article);
-    });
-  }
-
-  /* Triagem: pontos-chave, riscos e dados extraídos */
-  if (triagePanel) {
-    triagePanel.appendChild(aiBadgeRow());
-    const topics = safeArray(triage.topics);
-    triagePanel.appendChild(createEl('h3', { text: 'Pontos-chave' }));
-    if (!topics.length) {
-      triagePanel.appendChild(createEl('p', { className: 'muted', text: 'Nenhum ponto-chave foi extraído.' }));
-    }
-    topics.forEach((topic, index) => {
-      const card = createEl('article', { className: 'study-card' });
-      card.appendChild(createEl('h4', { text: `${index + 1}. ${safeText(topic?.title, 'Ponto')}` }));
-      card.appendChild(
-        createEl('p', { className: 'prose', text: safeText(topic?.explanation, 'não consta no e-mail') })
-      );
-      card.appendChild(citation(topic?.source));
-      triagePanel.appendChild(card);
-    });
-
-    triagePanel.appendChild(createEl('h3', { text: 'Riscos identificados' }));
-    const risks = safeArray(triage.risks);
-    if (!risks.length) {
-      triagePanel.appendChild(createEl('p', { className: 'muted', text: 'Nenhum risco foi sinalizado.' }));
-    }
-    risks.forEach((risk) => {
-      const card = createEl('article', { className: 'risk-card' });
-      const head = createEl('div', { className: 'risk-head' });
-      head.appendChild(createEl('strong', { text: safeText(risk?.type, 'risco') }));
-      head.appendChild(createEl('span', { className: `chip chip--risk-${safeText(risk?.severity, 'media')}`, text: `Severidade: ${safeText(risk?.severity, 'media')}` }));
-      card.appendChild(head);
-      card.appendChild(createEl('p', { className: 'prose', text: safeText(risk?.description, 'não consta no e-mail') }));
-      if (risk?.evidence) card.appendChild(citation(risk.evidence));
-      triagePanel.appendChild(card);
-    });
-
-    const glossary = safeArray(triage.glossary);
-    if (glossary.length) {
-      triagePanel.appendChild(createEl('h3', { text: 'Dados extraídos' }));
-      const list = createEl('dl', { className: 'glossary-list' });
-      for (const entry of glossary) {
-        const item = createEl('div', { className: 'glossary-item' });
-        item.appendChild(createEl('dt', { text: safeText(entry?.term, 'Dado') }));
-        item.appendChild(createEl('dd', { text: safeText(entry?.definition, 'não consta no e-mail') }));
-        list.appendChild(item);
+  abas.forEach((aba, i) => {
+    aba.addEventListener("click", () => selecionar(aba, false));
+    aba.addEventListener("keydown", (e) => {
+      const passo = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (passo) {
+        e.preventDefault();
+        selecionar(abas[(i + passo + abas.length) % abas.length], true);
       }
-      triagePanel.appendChild(list);
-    }
-  }
+      if (e.key === "Home") { e.preventDefault(); selecionar(abas[0], true); }
+      if (e.key === "End") { e.preventDefault(); selecionar(abas[abas.length - 1], true); }
+    });
+  });
+}
 
-  /* Dados faltantes */
-  if (gapsPanel) {
-    gapsPanel.appendChild(aiBadgeRow());
-    const gaps = safeArray(triage.gaps).map((gap) => safeText(gap)).filter(Boolean);
-    gapsPanel.appendChild(createEl('h3', { text: 'Dados faltantes' }));
-    if (gaps.length) {
-      const list = createEl('ul', { className: 'notes' });
-      for (const gap of gaps) list.appendChild(createEl('li', { text: gap }));
-      gapsPanel.appendChild(list);
-    } else {
-      gapsPanel.appendChild(
-        createEl('p', { className: 'muted', text: 'O modelo não apontou dados faltantes; isso não garante que o e-mail esteja completo.' })
-      );
-    }
-    gapsPanel.appendChild(
-      createEl('p', {
-        className: 'field-hint',
-        text: 'No rascunho, todo dado ausente deve aparecer como [completar]. Nunca invente prazo, valor ou protocolo.'
-      })
-    );
+// ======================= Modal =======================
+
+export function iniciarModal(dialogo, botaoAbrir, botaoFechar) {
+  botaoAbrir.addEventListener("click", () => dialogo.showModal());
+  botaoFechar.addEventListener("click", () => dialogo.close());
+  // clicar fora da caixa (no fundo escurecido) também fecha
+  dialogo.addEventListener("click", (e) => { if (e.target === dialogo) dialogo.close(); });
+}
+
+// Abre o modal sozinho na primeira visita da sessão (flag no sessionStorage).
+export function abrirModalNaPrimeiraVisita(dialogo) {
+  try {
+    if (sessionStorage.getItem("textai.modalVisto")) return;
+    sessionStorage.setItem("textai.modalVisto", "1");
+  } catch (e) {
+    return; // sem sessionStorage: não abre sozinho (o botão do topo continua funcionando)
+  }
+  dialogo.showModal();
+}
+
+// ======================= Alerta de dados sensíveis =======================
+
+export function mostrarAlertaDados(listaEl, resumo) {
+  esvaziar(listaEl);
+  for (const item of resumo) {
+    listaEl.append(criar("li", { texto: `${item.tipo}: ${item.quantidade}` }));
   }
 }
 
-export function resetTriage() {
-  for (const id of ['tab-summary', 'tab-flashcards', 'tab-draft', 'tab-glossary', 'tab-gaps']) {
-    clear(document.getElementById(id));
+// ======================= Diff por palavra =======================
+
+// Compara duas listas de palavras (LCS simples). Devolve [{ tipo, palavra }] com
+// tipo "igual", "removido" (só no original) ou "adicionado" (só na revisada).
+// Para textos enormes devolve null (a tela mostra sem destaque).
+export function diffPalavras(original, revisado) {
+  const a = original.split(/\s+/).filter(Boolean);
+  const b = revisado.split(/\s+/).filter(Boolean);
+  if (a.length * b.length > 4_000_000) return null;
+
+  // tabela[i][j] = tamanho da maior subsequência comum entre a[i..] e b[j..]
+  const tabela = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));
+  for (let i = a.length - 1; i >= 0; i--) {
+    for (let j = b.length - 1; j >= 0; j--) {
+      tabela[i][j] = a[i] === b[j]
+        ? tabela[i + 1][j + 1] + 1
+        : Math.max(tabela[i + 1][j], tabela[i][j + 1]);
+    }
   }
+
+  const ops = [];
+  let i = 0;
+  let j = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { ops.push({ tipo: "igual", palavra: a[i] }); i++; j++; }
+    else if (tabela[i + 1][j] >= tabela[i][j + 1]) { ops.push({ tipo: "removido", palavra: a[i++] }); }
+    else { ops.push({ tipo: "adicionado", palavra: b[j++] }); }
+  }
+  while (i < a.length) ops.push({ tipo: "removido", palavra: a[i++] });
+  while (j < b.length) ops.push({ tipo: "adicionado", palavra: b[j++] });
+  return ops;
 }
 
-/**
- * Resumo do ajuste por voz na etapa 4. O rascunho em si fica na aba "Resposta" da triagem
- * (única fonte do texto), para o "Revisei" e a cópia valerem sobre o mesmo conteúdo.
- */
-export function renderAdjustment(adjustment, container) {
-  if (!container) return;
-  clear(container);
-  if (!adjustment || typeof adjustment !== 'object') {
-    resetAnswer(container);
+// Desenha uma coluna do comparativo, destacando só o tipo pedido.
+function colunaDiff(titulo, ops, textoPuro, destacar) {
+  const corpo = criar("p", { classe: "diff-texto" });
+  if (!ops) {
+    corpo.textContent = textoPuro;
+  } else {
+    for (const op of ops) {
+      if (op.tipo !== "igual" && op.tipo !== destacar) continue; // palavra que não pertence a esta coluna
+      const palavra = criar(op.tipo === "igual" ? "span" : destacar === "removido" ? "del" : "ins", { texto: op.palavra });
+      corpo.append(palavra, " ");
+    }
+  }
+  return criar("div", { classe: "diff-coluna" }, criar("h4", { texto: titulo }), corpo);
+}
+
+// ======================= Resultado da análise =======================
+
+const NOMES_NOTAS = {
+  gramatica: "Gramática", repeticao: "Repetição", clareza: "Clareza",
+  coesao: "Coesão", adequacao: "Adequação", geral: "Geral",
+};
+
+const NOMES_SEVERIDADE = { alta: "Alta", media: "Média", baixa: "Baixa" };
+
+function seloIA() {
+  return criar("span", { classe: "selo", texto: "Gerado por IA" });
+}
+
+function cartaoNota(chave, item) {
+  return criar("div", { classe: "cartao-nota" },
+    criar("div", { classe: "linha entre" },
+      criar("span", { classe: "rotulo", texto: NOMES_NOTAS[chave] }),
+      criar("strong", { classe: "valor", texto: String(item.nota) })),
+    criar("meter", { min: 0, max: 100, low: 50, high: 75, optimum: 100, value: item.nota, "aria-label": `${NOMES_NOTAS[chave]}: ${item.nota} de 100` }),
+    criar("p", { classe: "comentario", texto: item.comentario }));
+}
+
+// Um item da lista de sugestões. O estado da decisão é "pendente", "aceita" ou "ignorada"
+// e muda os botões: pendente = Aceitar/Ignorar; aceita = Desfazer; ignorada = Aceitar/Reconsiderar.
+function itemProblema(problema, indice, aoDecidir, decisaoInicial) {
+  const situacao = criar("span", { classe: "situacao", role: "status" });
+  const botoes = criar("div", { classe: "linha quebra" });
+  const item = criar("li", { classe: "problema" },
+    criar("div", { classe: "linha quebra" },
+      criar("span", { classe: `sev sev-${problema.severidade}`, texto: NOMES_SEVERIDADE[problema.severidade] || "Info" }),
+      criar("span", { classe: "categoria", texto: problema.categoria })),
+    criar("p", {}, criar("del", { texto: problema.trecho }), " → ", criar("ins", { texto: problema.sugestao })),
+    criar("p", { classe: "comentario", texto: problema.explicacao }),
+    botoes);
+
+  function desenharBotoes(decisao) {
+    esvaziar(botoes);
+    item.dataset.decisao = decisao;
+    const botao = (texto, acao) =>
+      criar("button", { type: "button", classe: "secundario pequeno", texto, aoClick: () => decidir(acao) });
+    if (decisao === "aceita") botoes.append(botao("Desfazer", "desfazer"));
+    else if (decisao === "ignorada") botoes.append(botao("Aceitar", "aceitar"), botao("Reconsiderar", "desfazer"));
+    else botoes.append(botao("Aceitar", "aceitar"), botao("Ignorar", "ignorar"));
+    botoes.append(situacao);
+  }
+
+  // O app aplica a ação no texto final e devolve { decisao, mensagem }.
+  function decidir(acao) {
+    const r = aoDecidir(indice, acao);
+    situacao.textContent = r.mensagem;
+    desenharBotoes(r.decisao);
+  }
+
+  desenharBotoes(decisaoInicial);
+  return item;
+}
+
+// Desenha a análise inteira dentro de "alvo".
+//   analise: objeto devolvido por analisarTexto()
+//   original: texto enviado
+//   aoDecidir(indice, acao): acao = "aceitar" | "ignorar" | "desfazer"; o app aplica no texto
+//   final e devolve { decisao, mensagem }
+//   decisoes: { [indice]: "aceita" | "ignorada" } já tomadas (ao reabrir do histórico)
+export function renderizarResultado(alvo, analise, original, aoDecidir, decisoes = {}) {
+  esvaziar(alvo);
+
+  // Pedido recusado pelo LLM: não é erro técnico, é a delimitação de escopo funcionando.
+  if (!analise.emEscopo) {
+    alvo.append(criar("div", { classe: "recusa", role: "alert" },
+      criar("h3", { texto: "Pedido fora do escopo do TextAI" }),
+      criar("p", { texto: analise.motivoRecusa || "O TextAI só revisa textos existentes e não atende este tipo de pedido." }),
+      seloIA()));
     return;
   }
 
-  const card = createEl('article', { className: 'study-card' });
-  card.appendChild(aiBadge());
-  card.appendChild(createEl('h3', { text: 'Rascunho ajustado pela instrução de voz' }));
-  if (adjustment.instruction) {
-    card.appendChild(
-      createEl('p', { className: 'prose', text: `Instrução aplicada: ${safeText(adjustment.instruction)}` })
-    );
+  // Tipo de texto
+  alvo.append(criar("div", { classe: "bloco" },
+    criar("h3", {}, "Tipo de texto ", seloIA()),
+    criar("ul", { classe: "chips" },
+      criar("li", {}, criar("strong", { texto: "Categoria: " }), analise.tipoTexto.categoria),
+      criar("li", {}, criar("strong", { texto: "Tom: " }), analise.tipoTexto.tom),
+      criar("li", {}, criar("strong", { texto: "Público: " }), analise.tipoTexto.publico))));
+
+  // Notas
+  const notas = criar("div", { classe: "grade-notas" });
+  for (const chave of Object.keys(NOMES_NOTAS)) notas.append(cartaoNota(chave, analise.notas[chave]));
+  alvo.append(criar("div", { classe: "bloco" }, criar("h3", {}, "Notas (0 a 100) ", seloIA()), notas));
+
+  // Problemas
+  const lista = criar("ul", { classe: "problemas" });
+  analise.problemas.forEach((p, i) => lista.append(itemProblema(p, i, aoDecidir, decisoes[i] || "pendente")));
+  alvo.append(criar("div", { classe: "bloco" },
+    criar("h3", {}, `Problemas e sugestões (${analise.problemas.length}) `, seloIA()),
+    analise.problemas.length ? lista : criar("p", { classe: "ajuda", texto: "Nenhum problema relevante encontrado." })));
+
+  // Repetições
+  const repeticoes = criar("ul", { classe: "repeticoes" });
+  for (const r of analise.repeticoes) {
+    repeticoes.append(criar("li", {},
+      criar("strong", { texto: r.palavra }), ` (${r.vezes}×) — sinônimos: `,
+      criar("span", { texto: r.sinonimos.join(", ") || "nenhum sugerido" })));
   }
-  card.appendChild(
-    createEl('p', {
-      className: 'muted small',
-      text: 'O rascunho da aba "Resposta" (etapa 3) foi substituído e o "Revisei" foi desmarcado. Revise de novo antes de copiar ou exportar.'
-    })
-  );
+  alvo.append(criar("div", { classe: "bloco" },
+    criar("h3", {}, "Repetições ", seloIA()),
+    analise.repeticoes.length ? repeticoes : criar("p", { classe: "ajuda", texto: "Nenhuma repetição prejudicial." })));
 
-  if (adjustment.grounded === false) {
-    card.appendChild(
-      createEl('div', {
-        className: 'alert alert--warning',
-        text: 'O ajuste não foi totalmente sustentado pelo e-mail. Trate como não confirmado.'
-      })
-    );
+  // Resumo + comparação lado a lado
+  const ops = diffPalavras(original, analise.versaoRevisada);
+  alvo.append(criar("div", { classe: "bloco" },
+    criar("h3", {}, "Comparação: original × revisada ", seloIA()),
+    analise.resumoMudancas ? criar("p", { texto: analise.resumoMudancas }) : null,
+    criar("div", { classe: "diff" },
+      colunaDiff("Original", ops, original, "removido"),
+      colunaDiff("Versão revisada", ops, analise.versaoRevisada, "adicionado")),
+    criar("p", { classe: "ajuda" }, "Em destaque: palavras removidas (original) e adicionadas (revisada).")));
+}
+
+// ======================= Histórico =======================
+
+const NOMES_ORIGEM = { texto: "Texto digitado", ocr: "Foto (OCR)", voz: "Voz (ditado)" };
+
+export function renderizarHistorico(lista, vazioEl, entradas, { aoReabrir, aoApagar }) {
+  esvaziar(lista);
+  vazioEl.hidden = entradas.length > 0;
+  for (const e of entradas) {
+    const data = new Date(e.data).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+    const previa = e.textoOriginal.length > 90 ? e.textoOriginal.slice(0, 90) + "…" : e.textoOriginal;
+    const selos = criar("div", { classe: "linha quebra" },
+      criar("span", { classe: "selo-servico", texto: NOMES_ORIGEM[e.origem] || "Texto digitado" }),
+      criar("span", { classe: "selo-servico", texto: "Análise (LLM)" }),
+      e.usouTts ? criar("span", { classe: "selo-servico", texto: "Leitura em voz (TTS)" }) : null);
+    lista.append(criar("li", { classe: "item-historico" },
+      criar("div", {},
+        criar("time", { datetime: e.data, texto: data }),
+        criar("p", { classe: "previa-historico", texto: previa }),
+        selos),
+      criar("div", { classe: "linha quebra" },
+        criar("button", { type: "button", classe: "secundario pequeno", texto: "Reabrir", aoClick: () => aoReabrir(e.id) }),
+        criar("button", { type: "button", classe: "secundario pequeno", texto: "Apagar", "aria-label": `Apagar análise de ${data}`, aoClick: () => aoApagar(e.id) }))));
   }
-
-  card.appendChild(citation(adjustment.citation));
-
-  const gaps = safeArray(adjustment.gaps).map((gap) => safeText(gap)).filter(Boolean);
-  if (gaps.length) {
-    card.appendChild(createEl('h4', { text: 'Dados que faltam' }));
-    card.appendChild(notesList(gaps));
-  }
-  const warnings = safeArray(adjustment.warnings).map((warning) => safeText(warning)).filter(Boolean);
-  if (warnings.length) {
-    card.appendChild(createEl('h4', { text: 'Avisos' }));
-    card.appendChild(notesList(warnings));
-  }
-
-  const show = createEl('button', {
-    className: 'btn btn-small',
-    text: 'Ver rascunho ajustado',
-    attrs: { type: 'button' }
-  });
-  show.addEventListener('click', () => {
-    activateTab($('#study-tabs'), 'draft');
-    scrollIntoView($('#tab-draft'));
-  });
-  card.appendChild(show);
-
-  container.appendChild(card);
-}
-
-export function resetAnswer(container) {
-  const target = container || $('#answer-area');
-  if (!target) return;
-  clear(target);
-  target.appendChild(
-    createEl('p', {
-      className: 'muted',
-      text: 'O resumo do ajuste por voz (citação, dados faltantes e avisos) aparece aqui; o rascunho ajustado fica na aba "Resposta" da triagem.'
-    })
-  );
-}
-
-export function renderRefusal(container, refusal) {
-  if (!container) return;
-  clear(container);
-  container.hidden = false;
-
-  const card = createEl('div', { className: 'refusal' });
-  card.setAttribute('role', 'alert');
-  card.appendChild(createEl('p', { className: 'refusal__tag', text: 'Fora do escopo' }));
-  card.appendChild(createEl('h3', { text: safeText(refusal?.title, 'Pedido fora do escopo') }));
-  card.appendChild(createEl('p', { text: safeText(refusal?.message) }));
-  if (refusal?.reason) {
-    card.appendChild(createEl('p', { className: 'muted small', text: `Motivo: ${refusal.reason}` }));
-  }
-  if (refusal?.alternative) {
-    card.appendChild(
-      createEl('p', {
-        className: 'small',
-        children: [createEl('strong', { text: 'Alternativa: ' }), refusal.alternative]
-      })
-    );
-  }
-  card.appendChild(
-    createEl('p', {
-      className: 'muted small',
-      text: 'A recusa foi registrada no histórico. Nenhuma chamada de IA foi feita.'
-    })
-  );
-  container.appendChild(card);
-}
-
-/* ------------------------------------------------------------------ */
-/* Histórico e auditoria                                               */
-/* ------------------------------------------------------------------ */
-
-export function formatDateTime(value) {
-  const date = value ? new Date(value) : new Date();
-  if (Number.isNaN(date.getTime())) return '—';
-  try {
-    return new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(date);
-  } catch {
-    return date.toLocaleString('pt-BR');
-  }
-}
-
-function statusClass(status) {
-  return STATUS_LABELS[status] ? status : 'pending';
-}
-
-function serviceLabel(service) {
-  return SERVICE_LABELS[service] || service || 'serviço';
-}
-
-export function renderHistory(entries) {
-  const list = $('#history-list');
-  const empty = $('#history-empty');
-  if (!list) return;
-  clear(list);
-
-  const items = Array.isArray(entries) ? entries : [];
-  if (empty) empty.hidden = items.length > 0;
-
-  for (const entry of items) {
-    const status = statusClass(entry.status);
-    const item = createEl('li', { className: `history-item history-item--${status}` });
-
-    const head = createEl('div', { className: 'history-item__head' });
-    head.appendChild(
-      createEl('span', {
-        className: `status-badge status-badge--${status}`,
-        text: STATUS_LABELS[status] || status
-      })
-    );
-    head.appendChild(createEl('p', { className: 'history-item__title', text: entry.title || 'Atividade' }));
-    head.appendChild(
-      createEl('time', {
-        className: 'history-item__time',
-        text: formatDateTime(entry.createdAt),
-        attrs: { datetime: entry.createdAt || '' }
-      })
-    );
-    item.appendChild(head);
-
-    if (entry.inputPreview) {
-      item.appendChild(createEl('p', { className: 'history-item__preview', text: entry.inputPreview }));
-    }
-
-    const meta = entry.meta || {};
-    if (meta.service) {
-      item.appendChild(
-        createEl('p', {
-          className: 'history-item__meta',
-          text: `${serviceLabel(meta.service)}${meta.model ? ` • ${meta.model}` : ''}${
-            Number.isFinite(meta.durationMs) ? ` • ${(meta.durationMs / 1000).toFixed(1)} s` : ''
-          }`
-        })
-      );
-    }
-
-    const details = createEl('details');
-    details.appendChild(createEl('summary', { text: 'Detalhes' }));
-    const dl = createEl('dl');
-    const pairs = [
-      ['Tipo', entry.type || '—'],
-      ['Status', STATUS_LABELS[status] || status || '—'],
-      ['Serviço', meta.service ? serviceLabel(meta.service) : '—'],
-      ['Modelo', meta.model || '—'],
-      ['Duração', Number.isFinite(meta.durationMs) ? `${(meta.durationMs / 1000).toFixed(1)} s` : '—'],
-      ['Código de erro', meta.errorCode || '—']
-    ];
-    for (const [label, value] of pairs) {
-      dl.appendChild(createEl('dt', { text: label }));
-      dl.appendChild(createEl('dd', { text: String(value) }));
-    }
-    details.appendChild(dl);
-    item.appendChild(details);
-
-    list.appendChild(item);
-  }
-}
-
-export function renderAudit(entries) {
-  const list = $('#audit-list');
-  const empty = $('#audit-empty');
-  if (!list) return;
-  clear(list);
-
-  const items = Array.isArray(entries) ? entries : [];
-  if (empty) empty.hidden = items.length > 0;
-
-  for (const entry of items) {
-    const item = createEl('li');
-    item.appendChild(
-      createEl('time', {
-        text: formatDateTime(entry.at),
-        attrs: { datetime: entry.at || '' }
-      })
-    );
-    item.appendChild(createEl('span', { text: `${serviceLabel(entry.service)} — ${entry.action || 'envio'}` }));
-    if (entry.bytes) item.appendChild(createEl('span', { text: formatBytes(entry.bytes) }));
-    item.appendChild(
-      createEl('span', {
-        className: `status-badge status-badge--${entry.status === 'erro' ? 'error' : 'success'}`,
-        text: entry.status || 'ok'
-      })
-    );
-    list.appendChild(item);
-  }
-}
-
-/* ------------------------------------------------------------------ */
-/* Exportação                                                          */
-/* ------------------------------------------------------------------ */
-
-function dateStamp(date = new Date()) {
-  return date.toISOString().slice(0, 10);
-}
-
-export function buildTriageMarkdown(payload = {}) {
-  const { material = '', triage = null, adjustment = null, createdAt = new Date().toISOString() } = payload;
-  const lines = [];
-  lines.push('# EcoMail Triagem — análise do e-mail', '');
-  lines.push(`Gerado em: ${formatDateTime(createdAt)}`, '');
-  lines.push('> Aviso: conteúdo gerado por IA • rascunho. Pode conter erros, omissões ou viés. Revise antes de copiar ou enviar.');
-  lines.push('');
-
-  if (material) lines.push('## E-mail (texto)', '', material, '');
-
-  if (triage) {
-    lines.push('## Resumo', '', safeText(triage.summary, 'não consta no e-mail'), '');
-    lines.push(
-      `**Intenção:** ${safeText(triage.intent, 'outro')}  `,
-      `**Tom do remetente:** ${safeText(triage.senderTone, 'neutro')}  `,
-      `**Urgência:** ${safeText(triage.urgency, 'baixa')}${triage.urgencyReason ? ` — ${safeText(triage.urgencyReason)}` : ''}`,
-      ''
-    );
-    if (triage.intentEvidence) lines.push(`> Evidência da intenção: ${safeText(triage.intentEvidence)}`, '');
-    if (triage.toneEvidence) lines.push(`> Evidência do tom: ${safeText(triage.toneEvidence)}`, '');
-
-    const topics = safeArray(triage.topics);
-    if (topics.length) {
-      lines.push('## Pontos-chave', '');
-      topics.forEach((topic, index) => {
-        lines.push(`### ${index + 1}. ${safeText(topic?.title, 'Ponto')}`, '');
-        lines.push(safeText(topic?.explanation, 'não consta no e-mail'), '');
-        lines.push(`> Fonte: ${safeText(topic?.source, 'não consta no e-mail')}`, '');
-      });
-    }
-
-    const actions = safeArray(triage.flashcards);
-    if (actions.length) {
-      lines.push('## Ações recomendadas', '');
-      actions.forEach((action, index) => {
-        lines.push(`### ${index + 1}. ${safeText(action?.question, 'Ação')}`, '');
-        lines.push(safeText(action?.answer, ''), '');
-        lines.push(`> Fonte: ${safeText(action?.source, 'não consta no e-mail')}`, '');
-      });
-    }
-
-    lines.push('## Rascunho de resposta', '');
-    if (adjustment) lines.push('_Rascunho ajustado pela instrução de voz (ver seção "Ajuste por instrução")._', '');
-    lines.push(safeText(triage.draftReply, 'não gerado'), '');
-
-    const gaps = safeArray(triage.gaps).map((gap) => safeText(gap)).filter(Boolean);
-    lines.push('## Dados faltantes', '');
-    if (gaps.length) {
-      for (const gap of gaps) lines.push(`- ${gap}`);
-    } else {
-      lines.push('- O modelo não apontou dados faltantes; isso não garante que o e-mail esteja completo.');
-    }
-    lines.push('', '> Todo dado ausente no rascunho deve aparecer como [completar].', '');
-
-    const risks = safeArray(triage.risks);
-    if (risks.length) {
-      lines.push('## Riscos', '');
-      risks.forEach((risk) => {
-        lines.push(`- **${safeText(risk?.type, 'risco')}** (${safeText(risk?.severity, 'media')}): ${safeText(risk?.description, '')}`);
-        if (risk?.evidence) lines.push(`  > Evidência: ${safeText(risk.evidence)}`);
-      });
-      lines.push('');
-    }
-
-    const glossary = safeArray(triage.glossary);
-    if (glossary.length) {
-      lines.push('## Dados extraídos', '');
-      for (const entry of glossary) {
-        lines.push(`- **${safeText(entry?.term, 'Dado')}:** ${safeText(entry?.definition, 'não consta no e-mail')}`);
-      }
-      lines.push('');
-    }
-
-    const warnings = safeArray(triage.warnings).map((warning) => safeText(warning)).filter(Boolean);
-    if (warnings.length) {
-      lines.push('## Avisos do modelo', '');
-      for (const warning of warnings) lines.push(`- ${warning}`);
-      lines.push('');
-    }
-  }
-
-  if (adjustment) {
-    lines.push('## Ajuste por instrução de voz', '');
-    if (adjustment.instruction) lines.push(`Instrução: ${safeText(adjustment.instruction)}`, '');
-    lines.push(`> Fonte: ${safeText(adjustment.citation, 'não consta no e-mail')}`, '');
-    lines.push(`Fundamentado no e-mail: ${adjustment.grounded === true ? 'sim' : 'não'}`, '');
-    const gaps = safeArray(adjustment.gaps).map((gap) => safeText(gap)).filter(Boolean);
-    for (const gap of gaps) lines.push(`- Dado ausente: ${gap}`);
-    if (gaps.length) lines.push('');
-    const warnings = safeArray(adjustment.warnings).map((warning) => safeText(warning)).filter(Boolean);
-    for (const warning of warnings) lines.push(`- ${warning}`);
-    if (warnings.length) lines.push('');
-  }
-
-  return lines.join('\n');
-}
-
-export function buildTriageJson(payload = {}) {
-  const { material = '', triage = null, adjustment = null, createdAt = new Date().toISOString() } = payload;
-  return JSON.stringify(
-    {
-      app: 'EcoMail Triagem',
-      generatedAt: createdAt,
-      notice: 'Conteúdo gerado por IA • rascunho. Revise antes de copiar ou enviar.',
-      material,
-      triage,
-      adjustment,
-    },
-    null,
-    2
-  );
-}
-
-export function buildHistoryMarkdown(entries) {
-  const items = Array.isArray(entries) ? entries : [];
-  const lines = ['# EcoMail Triagem — histórico da sessão', '', `Exportado em: ${formatDateTime(new Date().toISOString())}`, ''];
-  lines.push('> Aviso: as saídas registradas foram geradas por IA e podem conter erros.', '');
-
-  if (!items.length) {
-    lines.push('Nenhuma atividade registrada.');
-    return lines.join('\n');
-  }
-
-  items.forEach((entry, index) => {
-    const status = STATUS_LABELS[entry.status] || entry.status || '—';
-    lines.push(`## ${index + 1}. ${safeText(entry.title, 'Atividade')} (${status})`, '');
-    lines.push(`- Data: ${formatDateTime(entry.createdAt)}`);
-    lines.push(`- Tipo: ${safeText(entry.type, '—')}`);
-    const meta = entry.meta || {};
-    if (meta.service) lines.push(`- Serviço: ${serviceLabel(meta.service)}`);
-    if (meta.model) lines.push(`- Modelo: ${meta.model}`);
-    if (Number.isFinite(meta.durationMs)) lines.push(`- Duração: ${(meta.durationMs / 1000).toFixed(1)} s`);
-    if (meta.errorCode) lines.push(`- Código de erro: ${meta.errorCode}`);
-    if (entry.inputPreview) lines.push('', `> ${entry.inputPreview}`);
-    lines.push('');
-  });
-
-  return lines.join('\n');
-}
-
-export function buildHistoryJson(entries) {
-  return JSON.stringify(
-    {
-      app: 'EcoMail Triagem',
-      exportedAt: new Date().toISOString(),
-      notice: 'Histórico local. Nenhuma chave de API é armazenada aqui.',
-      entries: Array.isArray(entries) ? entries : []
-    },
-    null,
-    2
-  );
-}
-
-export function exportFileName(extension, date = new Date()) {
-  return `ecomail-${dateStamp(date)}.${extension}`;
 }

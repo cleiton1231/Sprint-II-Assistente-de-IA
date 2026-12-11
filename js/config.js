@@ -1,78 +1,82 @@
-// Configuração central do EcoMail Triagem.
-// NUNCA coloque chaves de API neste arquivo. As chaves vêm da interface do usuário
-// e ficam apenas em sessionStorage.
-export const APP_NAME = 'EcoMail Triagem';
-export const APP_VERSION = '3.0.0';
+// config.js
+// Valores fixos do projeto (modelos padrão, limites) e leitura/gravação da chave.
+// IMPORTANTE: nenhuma chave de API fica escrita no código. A chave é digitada
+// pelo usuário na interface e, se ele marcar "lembrar nesta aba", fica apenas
+// no sessionStorage (some quando a aba é fechada). Nunca usamos localStorage para a chave.
 
-export const CONFIG = Object.freeze({
-  providers: {
-    groq: {
-      id: 'groq',
-      label: 'Groq',
-      baseUrl: 'https://api.groq.com/openai/v1',
-      chatModel: 'openai/gpt-oss-120b',
-      audioModel: 'whisper-large-v3-turbo',
-      consoleUrl: 'https://console.groq.com/keys',
-      docsUrl: 'https://console.groq.com/docs',
-    },
-    gemini: {
-      id: 'gemini',
-      label: 'Google Gemini',
-      baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
-      visionModel: 'gemini-3.5-flash-lite',
-      consoleUrl: 'https://aistudio.google.com/apikey',
-      docsUrl: 'https://ai.google.dev/gemini-api/docs',
-    },
-  },
-  limits: {
-    imageMaxBytes: 10 * 1024 * 1024,
-    imageMaxSide: 1600,
-    imageJpegQuality: 0.85,
-    audioMaxSeconds: 120,
-    audioMaxBytes: 25 * 1024 * 1024,
-    materialMaxChars: 30000,
-    historyMax: 30,
-    textTimeoutMs: 45000,
-    visionTimeoutMs: 60000,
-    audioTimeoutMs: 60000,
-    maxRetries: 2,
-  },
-  storage: {
-    keys: 'ecomail.keys.v1',
-    consent: 'ecomail.consent.v1',
-    onboarded: 'ecomail.onboarded.v1',
-    history: 'ecomail.history.v1',
-    audit: 'ecomail.audit.v1',
-  },
-  examples: {
-    image: './assets/exemplos/email-exemplo.png',
-    audio: './assets/exemplos/instrucao-exemplo.mp3',
-    audioMime: 'audio/mpeg',
-    emailText: `De: Mariana Lopes
-Para: Equipe EcoMail
-Assunto: Cobrança duplicada — pedido #4821
+// Modelos padrão de cada serviço (o usuário pode trocar em "Modelos de IA (avançado)", na etapa 1).
+export const MODELOS_PADRAO = {
+  texto: "gemini-3.8-flash",                 // serviço 3: LLM (análise + reescrita)
+  visao: "gemini-3.5-flash",                 // serviço 1: visão computacional / OCR
+  stt: "gemini-3.5-transcribe",               // serviço 2a: ditado (fala -> texto)
+  tts: "gemini-3.8-flash-tts",              // serviço 2b: leitura em voz alta (texto -> fala)
+};
 
-Olá, tudo bem?
+// Voz usada na leitura em voz alta.
+export const VOZ_TTS = "Kore";
 
-Fui cobrada duas vezes no cartão pelo pedido #4821. O protocolo do primeiro atendimento é 99812.
-Preciso do reembolso e gostaria de confirmar o prazo. Podem me ajudar?
+// Limites de uso (protegem a cota e evitam requisições enormes).
+export const LIMITES = {
+  maxCaracteres: 8000,                 // tamanho máximo do texto enviado à análise
+  maxCaracteresTts: 3000,              // tamanho máximo do texto enviado à leitura em voz alta
+  maxImagemBytes: 4 * 1024 * 1024,     // 4 MB
+  maxAudioSegundos: 60,                // ditado de até 60 s
+  maxAudioBytes: 10 * 1024 * 1024,     // 10 MB para arquivos de áudio enviados
+  timeoutMs: 45000,                    // tempo máximo de espera por resposta da API
+  maxHistorico: 20,                    // quantidade de análises guardadas na sessão
+};
 
-Obrigada,
-Mariana Lopes`,
-  },
-});
+const CHAVE_STORAGE = "textai.chave";
+const MODELOS_STORAGE = "textai.modelos";
 
-export const ERROR_MESSAGES = Object.freeze({
-  NO_KEY: 'Configure sua chave em Configurações para usar este serviço.',
-  INVALID_KEY: 'Chave inválida ou sem permissão para este serviço. Confira e teste novamente.',
-  RATE_LIMIT: 'Limite de uso atingido. Aguarde um pouco ou use outra chave de teste.',
-  TIMEOUT: 'O serviço demorou demais. Tente novamente com uma imagem ou áudio menor.',
-  NETWORK: 'Sem conexão com o serviço. Verifique sua internet e tente novamente.',
-  PAYLOAD: 'Arquivo grande demais. Reduza a imagem (máx. 10 MB) ou o áudio (máx. 2 min).',
-  SAFETY: 'O provedor bloqueou este conteúdo. Reformule o pedido ou use outro e-mail.',
-  EMPTY: 'O serviço não retornou conteúdo. Tente novamente.',
-  PARSE: 'A resposta veio em formato inesperado. Mostramos o texto bruto para revisão.',
-  MIC_DENIED: 'Microfone bloqueado. Envie um arquivo de áudio ou libere a permissão.',
-  UNSUPPORTED: 'Seu navegador não suporta este recurso. Use o upload de arquivo.',
-  UNKNOWN: 'Ocorreu um erro inesperado. Tente novamente.',
-});
+// ---------- Chave da API (somente sessionStorage) ----------
+export function lerChaveSalva() {
+  try {
+    return sessionStorage.getItem(CHAVE_STORAGE) || "";
+  } catch (e) {
+    return ""; // sessionStorage bloqueado pelo navegador
+  }
+}
+
+export function salvarChave(chave) {
+  try {
+    sessionStorage.setItem(CHAVE_STORAGE, chave);
+  } catch (e) {
+    // sem sessionStorage: a chave fica só no campo da tela
+  }
+}
+
+export function apagarChaveSalva() {
+  try {
+    sessionStorage.removeItem(CHAVE_STORAGE);
+  } catch (e) {
+    // nada a fazer
+  }
+}
+
+// ---------- Modelos editáveis ----------
+export function lerModelos() {
+  try {
+    const salvo = JSON.parse(sessionStorage.getItem(MODELOS_STORAGE) || "{}");
+    return { ...MODELOS_PADRAO, ...salvo };
+  } catch (e) {
+    return { ...MODELOS_PADRAO };
+  }
+}
+
+export function salvarModelos(modelos) {
+  try {
+    sessionStorage.setItem(MODELOS_STORAGE, JSON.stringify(modelos));
+  } catch (e) {
+    // sem sessionStorage: vale só até recarregar a página
+  }
+}
+
+export function restaurarModelos() {
+  try {
+    sessionStorage.removeItem(MODELOS_STORAGE);
+  } catch (e) {
+    // nada a fazer
+  }
+  return { ...MODELOS_PADRAO };
+}

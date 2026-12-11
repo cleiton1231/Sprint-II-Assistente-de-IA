@@ -1,27 +1,6 @@
-# --- Segredos: nunca versionar ---
+# Chaves de teste do professor: NUNCA vão para o GitHub
 chaves-teste.txt
 .env
 .env.*
-*.key
-*.pem
-
-# --- Entregáveis compactados ---
-*.zip
-
-# --- Dependências e artefatos de ferramentas ---
 node_modules/
-package-lock.json
-*.log
-.idea/
-.vscode/
 .DS_Store
-Thumbs.db
-
-# --- Capturas temporárias (os prints finais DEVEM ser versionados) ---
-assets/screenshots/*.tmp
-assets/screenshots/*.bak
-
-# --- NÃO ignorar ---
-# docs/slides.pdf      (faz parte da entrega e deve ser versionado)
-# slides/index.html    (fonte do deck)
-# assets/screenshots/  (prints reais usados nos slides)
