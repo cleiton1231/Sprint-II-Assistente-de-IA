@@ -1,8 +1,10 @@
 // config.js
 // Valores fixos do projeto (modelos padrão, limites) e leitura/gravação da chave.
 // IMPORTANTE: nenhuma chave de API fica escrita no código. A chave é digitada
-// pelo usuário na interface e, se ele marcar "lembrar nesta aba", fica apenas
-// no sessionStorage (some quando a aba é fechada). Nunca usamos localStorage para a chave.
+// pelo usuário na interface. Por padrão ela fica só no campo da tela.
+// Se o usuário marcar "lembrar nesta aba", vai para o sessionStorage (some ao fechar a aba).
+// Se marcar "lembrar neste navegador", vai para o localStorage (fica até clicar em
+// "Esquecer chave"). As duas opções começam desmarcadas e são escolha do usuário.
 
 // Modelos padrão de cada serviço (o usuário pode trocar em "Modelos de IA (avançado)", na etapa 1).
 export const MODELOS_PADRAO = {
@@ -29,26 +31,36 @@ export const LIMITES = {
 const CHAVE_STORAGE = "textai.chave";
 const MODELOS_STORAGE = "textai.modelos";
 
-// ---------- Chave da API (somente sessionStorage) ----------
+// ---------- Chave da API (sessionStorage ou, se o usuário pedir, localStorage) ----------
+// Devolve { chave, onde }, onde "onde" é "navegador" (localStorage), "aba" (sessionStorage) ou "".
 export function lerChaveSalva() {
   try {
-    return sessionStorage.getItem(CHAVE_STORAGE) || "";
+    const doNavegador = localStorage.getItem(CHAVE_STORAGE);
+    if (doNavegador) return { chave: doNavegador, onde: "navegador" };
+    const daAba = sessionStorage.getItem(CHAVE_STORAGE);
+    if (daAba) return { chave: daAba, onde: "aba" };
   } catch (e) {
-    return ""; // sessionStorage bloqueado pelo navegador
+    // armazenamento bloqueado pelo navegador
   }
+  return { chave: "", onde: "" };
 }
 
-export function salvarChave(chave) {
+// onde = "navegador" (localStorage) ou "aba" (sessionStorage). Grava em um só lugar.
+export function salvarChave(chave, onde) {
+  apagarChaveSalva();
   try {
-    sessionStorage.setItem(CHAVE_STORAGE, chave);
+    if (onde === "navegador") localStorage.setItem(CHAVE_STORAGE, chave);
+    else sessionStorage.setItem(CHAVE_STORAGE, chave);
   } catch (e) {
-    // sem sessionStorage: a chave fica só no campo da tela
+    // sem armazenamento: a chave fica só no campo da tela
   }
 }
 
+// Apaga a chave dos dois lugares (botão "Esquecer chave").
 export function apagarChaveSalva() {
   try {
     sessionStorage.removeItem(CHAVE_STORAGE);
+    localStorage.removeItem(CHAVE_STORAGE);
   } catch (e) {
     // nada a fazer
   }

@@ -9,7 +9,7 @@
 //      que diz QUAL serviço falhou e POR QUÊ. Assim um serviço com problema
 //      não derruba os outros: cada um mostra o seu próprio erro.
 
-import { LIMITES } from "./config.js";
+import { LIMITES } from "./config.js?v=4";
 
 const URL_BASE = "https://generativelanguage.googleapis.com/v1beta";
 

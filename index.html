@@ -7,7 +7,7 @@
   <meta name="color-scheme" content="light dark">
   <title>TextAI — revisão de textos com IA</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%233b4fc4'/%3E%3Ctext x='16' y='22' font-size='17' font-family='sans-serif' font-weight='700' text-anchor='middle' fill='white'%3ETA%3C/text%3E%3C/svg%3E">
-  <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/styles.css?v=4">
 </head>
 <body>
   <a class="pular" href="#principal">Pular para o conteúdo</a>
@@ -48,6 +48,11 @@
           <input type="checkbox" id="lembrar">
           Lembrar nesta aba (sessionStorage; some ao fechar a aba)
         </label>
+        <label class="marcador">
+          <input type="checkbox" id="lembrar-navegador">
+          Lembrar neste navegador (localStorage; fica até você clicar em “Esquecer chave”). Use só em computador pessoal.
+        </label>
+        <button type="button" id="btn-esquecer-chave" class="secundario">Esquecer chave</button>
         <p id="status-chave" class="status" role="status" aria-live="polite"></p>
       </div>
 
@@ -232,7 +237,7 @@
     <p>Texto, imagem ou áudio que você usar são enviados diretamente do seu navegador ao <strong>Google Gemini</strong>, com a chave que você informou. Não existe servidor do TextAI: nada passa por nós.</p>
     <p><strong>Foto e áudio vão ao Google antes de qualquer verificação.</strong> A checagem local de dados sensíveis (CPF, e-mail, telefone etc.) roda sobre o texto e o campo Objetivo / contexto antes da análise, e também sobre o texto transcrito de uma foto ou áudio, mas só depois que a imagem ou o áudio já foram enviados. Por isso, não envie documentos de identidade, laudos ou dados de terceiros.</p>
     <h3>O que não é armazenado</h3>
-    <p>O TextAI não grava seus dados em servidor. A chave (se você pedir) e o histórico ficam só no <code>sessionStorage</code> desta aba e desaparecem ao fechá-la. Veja os termos do Google sobre o uso dos dados enviados à API.</p>
+    <p>O TextAI não grava seus dados em servidor. O histórico fica só no <code>sessionStorage</code> desta aba e desaparece ao fechá-la. A chave só é guardada se você pedir: nesta aba (<code>sessionStorage</code>) ou neste navegador (<code>localStorage</code>, até clicar em “Esquecer chave”). Veja os termos do Google sobre o uso dos dados enviados à API.</p>
     <h3>Escopo</h3>
     <p>O TextAI só <strong>revisa</strong> textos que você já escreveu. Ele recusa criar conteúdo do zero, golpes, falsificação de documentos, discurso de ódio, assédio e fraude acadêmica (como “faça minha prova”).</p>
     <h3>Limitações conhecidas</h3>
@@ -245,6 +250,6 @@
     <div class="linha fim"><button type="button" id="btn-fechar-modal" class="primario">Entendi</button></div>
   </dialog>
 
-  <script type="module" src="js/app.js"></script>
+  <script type="module" src="js/app.js?v=4"></script>
 </body>
 </html>

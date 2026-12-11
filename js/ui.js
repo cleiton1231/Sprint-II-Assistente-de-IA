@@ -6,7 +6,7 @@
 // (função "criar" abaixo). Este arquivo nunca usa innerHTML com esses dados,
 // então HTML malicioso dentro de um texto aparece como texto comum, sem executar.
 
-import { ErroServico } from "./gemini.js";
+import { ErroServico } from "./gemini.js?v=4";
 
 // ======================= Criação segura de elementos =======================
 

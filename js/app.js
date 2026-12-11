@@ -1,4 +1,6 @@
 // app.js
+// Versão dos arquivos: os imports usam "?v=4" para o navegador não reaproveitar
+// arquivos antigos do cache. Ao publicar uma mudança, troque o número em todos.
 // Orquestra o fluxo principal. Cada serviço de IA é chamado dentro do seu próprio
 // try/catch e mostra o erro na sua própria área da tela:
 //   - Foto (OCR)  -> #erro-ocr
@@ -7,21 +9,21 @@
 //   - Leitura TTS -> #erro-tts
 // Assim, se um serviço falhar, os outros continuam funcionando.
 
-import { LIMITES, lerChaveSalva, salvarChave, apagarChaveSalva, lerModelos, salvarModelos, restaurarModelos } from "./config.js";
-import { testarChave } from "./gemini.js";
-import { analisarTexto } from "./services/llm.js";
-import { transcreverImagem, validarImagem } from "./services/vision.js";
+import { LIMITES, lerChaveSalva, salvarChave, apagarChaveSalva, lerModelos, salvarModelos, restaurarModelos } from "./config.js?v=4";
+import { testarChave } from "./gemini.js?v=4";
+import { analisarTexto } from "./services/llm.js?v=4";
+import { transcreverImagem, validarImagem } from "./services/vision.js?v=4";
 import {
   iniciarGravacao, transcreverAudio, falarTexto, falarComNavegador, pararVozDoNavegador, navegadorSuportaVoz,
-} from "./services/audio.js";
-import { detectarDadosSensiveis, mascararDados, resumirAchados, verificarEscopo } from "./ethics.js";
+} from "./services/audio.js?v=4";
+import { detectarDadosSensiveis, mascararDados, resumirAchados, verificarEscopo } from "./ethics.js?v=4";
 import {
   listarHistorico, adicionarAoHistorico, atualizarEntrada, buscarEntrada, removerEntrada, limparHistorico,
-} from "./history.js";
+} from "./history.js?v=4";
 import {
   mostrarStatus, mostrarErro, mostrarMensagemErro, limparErro, iniciarAbas, iniciarModal, abrirModalNaPrimeiraVisita, mostrarAlertaDados,
   renderizarResultado, renderizarHistorico, criar,
-} from "./ui.js";
+} from "./ui.js?v=4";
 
 const $ = (id) => document.getElementById(id);
 
@@ -51,24 +53,38 @@ function obterModelos() {
   };
 }
 
-// Atualiza o sessionStorage conforme a caixa "lembrar nesta aba".
+// Grava a chave conforme as caixas: "neste navegador" (localStorage) tem prioridade
+// sobre "nesta aba" (sessionStorage). Sem nenhuma marcada, nada é gravado.
 function sincronizarChave() {
-  if ($("lembrar").checked && obterChave()) salvarChave(obterChave());
+  const chave = obterChave();
+  if (chave && $("lembrar-navegador").checked) salvarChave(chave, "navegador");
+  else if (chave && $("lembrar").checked) salvarChave(chave, "aba");
   else apagarChaveSalva();
+}
+
+// Botão "Esquecer chave": limpa o campo e os dois armazenamentos.
+function aoEsquecerChave() {
+  apagarChaveSalva();
+  $("chave").value = "";
+  $("lembrar").checked = false;
+  $("lembrar-navegador").checked = false;
+  $("status-chave").textContent = "Chave apagada deste navegador.";
 }
 
 // ======================= 1. Configuração =======================
 
 function iniciarConfiguracao() {
   const salva = lerChaveSalva();
-  if (salva) {
-    $("chave").value = salva;
-    $("lembrar").checked = true;
+  if (salva.chave) {
+    $("chave").value = salva.chave;
+    $(salva.onde === "navegador" ? "lembrar-navegador" : "lembrar").checked = true;
   }
   preencherModelos(lerModelos());
 
   $("chave").addEventListener("input", sincronizarChave);
   $("lembrar").addEventListener("change", sincronizarChave);
+  $("lembrar-navegador").addEventListener("change", sincronizarChave);
+  $("btn-esquecer-chave").addEventListener("click", aoEsquecerChave);
 
   for (const id of ["modelo-texto", "modelo-visao", "modelo-stt", "modelo-tts"]) {
     $(id).addEventListener("change", () => salvarModelos(obterModelos()));

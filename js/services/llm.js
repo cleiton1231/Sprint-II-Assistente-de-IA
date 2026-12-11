@@ -13,8 +13,8 @@
 //   - JSON inválido ou incompleto: mensagem própria aqui;
 //   - pedido fora do escopo: NÃO é erro; o modelo devolve emEscopo=false e a tela mostra a recusa.
 
-import { LIMITES } from "../config.js";
-import { chamarGemini, extrairTexto, ErroServico } from "../gemini.js";
+import { LIMITES } from "../config.js?v=4";
+import { chamarGemini, extrairTexto, ErroServico } from "../gemini.js?v=4";
 
 const SYSTEM_PROMPT = `Você é o TextAI, um assistente que REVISA e APRIMORA textos em português, de qualquer área.
 Sua única função é revisar o texto fornecido pelo usuário, preservando a intenção, as ideias e a voz do autor.
