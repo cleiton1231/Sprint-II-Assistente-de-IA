@@ -37,6 +37,11 @@
         Cole sua chave da API do Google Gemini. Ela fica só neste navegador e é enviada apenas ao Google;
         não está escrita no código.
       </p>
+      <p class="aviso-envio" role="note">
+        <strong>Privacidade:</strong> com chave do plano gratuito, o Google pode guardar nos servidores dele e usar
+        o texto, a imagem e o áudio enviados para treinar e melhorar os modelos, inclusive com revisão humana.
+        Use textos fictícios ou sem dados pessoais.
+      </p>
 
       <div class="campo">
         <label for="chave">Chave da API (Gemini)</label>
@@ -98,6 +103,7 @@
         <p class="ajuda">Envie uma foto de texto impresso ou manuscrito (JPG, PNG ou WebP, até 4 MB). A IA transcreve e o resultado vai para o editor.</p>
         <p class="aviso-envio" role="note">
           <strong>Atenção:</strong> a imagem é enviada ao Google antes de qualquer verificação.
+          No plano gratuito da API, o Google pode guardar e usar o que é enviado para treinar e melhorar seus modelos.
           Não envie documentos de identidade, laudos ou dados de terceiros.
         </p>
         <label class="marcador">
@@ -118,6 +124,7 @@
         <p class="ajuda">Grave até 60 segundos ou envie um arquivo de áudio. A IA transcreve a fala e o resultado vai para o editor.</p>
         <p class="aviso-envio" role="note">
           <strong>Atenção:</strong> o áudio é enviado ao Google antes de qualquer verificação.
+          No plano gratuito da API, o Google pode guardar e usar o que é enviado para treinar e melhorar seus modelos.
           Não envie documentos de identidade, laudos ou dados de terceiros.
         </p>
         <label class="marcador">
@@ -237,7 +244,9 @@
     <p>Texto, imagem ou áudio que você usar são enviados diretamente do seu navegador ao <strong>Google Gemini</strong>, com a chave que você informou. Não existe servidor do TextAI: nada passa por nós.</p>
     <p><strong>Foto e áudio vão ao Google antes de qualquer verificação.</strong> A checagem local de dados sensíveis (CPF, e-mail, telefone etc.) roda sobre o texto e o campo Objetivo / contexto antes da análise, e também sobre o texto transcrito de uma foto ou áudio, mas só depois que a imagem ou o áudio já foram enviados. Por isso, não envie documentos de identidade, laudos ou dados de terceiros.</p>
     <h3>O que não é armazenado</h3>
-    <p>O TextAI não grava seus dados em servidor. O histórico fica só no <code>sessionStorage</code> desta aba e desaparece ao fechá-la. A chave só é guardada se você pedir: nesta aba (<code>sessionStorage</code>) ou neste navegador (<code>localStorage</code>, até clicar em “Esquecer chave”). Veja os termos do Google sobre o uso dos dados enviados à API.</p>
+    <p>O TextAI não grava seus dados em servidor. O histórico fica só no <code>sessionStorage</code> desta aba e desaparece ao fechá-la. A chave só é guardada se você pedir: nesta aba (<code>sessionStorage</code>) ou neste navegador (<code>localStorage</code>, até clicar em “Esquecer chave”). </p>
+    <h3>Plano gratuito: seus dados podem treinar a IA do Google</h3>
+    <p>Com chave do plano gratuito da API Gemini, os termos do Google permitem que ele guarde nos servidores dele o conteúdo enviado e o use para treinar e melhorar os modelos, inclusive com leitura por revisores humanos. Por isso este é o principal risco do TextAI: <strong>não envie dados pessoais, de saúde ou de terceiros</strong>. Em planos pagos, o Google declara não usar os dados para treinamento.</p>
     <h3>Escopo</h3>
     <p>O TextAI só <strong>revisa</strong> textos que você já escreveu. Ele recusa criar conteúdo do zero, golpes, falsificação de documentos, discurso de ódio, assédio e fraude acadêmica (como “faça minha prova”).</p>
     <h3>Limitações conhecidas</h3>
