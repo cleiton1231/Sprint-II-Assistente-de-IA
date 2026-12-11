@@ -16,10 +16,10 @@
 // (texto → voz)". Cada um tem mensagens próprias (microfone negado, áudio longo, formato
 // inválido, sem fala etc.); erros de API vêm de gemini.js.
 
-import { LIMITES, VOZ_TTS } from "../config.js?v=4";
+import { LIMITES, VOZ_TTS } from "../config.js?v=5";
 import {
   chamarGemini, extrairTexto, extrairInline, bytesParaBase64, base64ParaBytes, ErroServico,
-} from "../gemini.js?v=4";
+} from "../gemini.js?v=5";
 
 const TAXA_STT = 16000; // 16 kHz mono para o ditado
 const PROMPT_STT =

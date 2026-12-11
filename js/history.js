@@ -4,7 +4,7 @@
 // a análise do LLM, o texto final (começa igual ao original), as decisões do usuário
 // sobre cada sugestão ("aceita" | "ignorada") e se a leitura em voz alta (TTS) foi usada.
 
-import { LIMITES } from "./config.js?v=4";
+import { LIMITES } from "./config.js?v=5";
 
 const CHAVE = "textai.historico";
 

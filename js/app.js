@@ -1,5 +1,5 @@
 // app.js
-// Versão dos arquivos: os imports usam "?v=4" para o navegador não reaproveitar
+// Versão dos arquivos: os imports usam "?v=5" para o navegador não reaproveitar
 // arquivos antigos do cache. Ao publicar uma mudança, troque o número em todos.
 // Orquestra o fluxo principal. Cada serviço de IA é chamado dentro do seu próprio
 // try/catch e mostra o erro na sua própria área da tela:
@@ -9,21 +9,21 @@
 //   - Leitura TTS -> #erro-tts
 // Assim, se um serviço falhar, os outros continuam funcionando.
 
-import { LIMITES, lerChaveSalva, salvarChave, apagarChaveSalva, lerModelos, salvarModelos, restaurarModelos } from "./config.js?v=4";
-import { testarChave } from "./gemini.js?v=4";
-import { analisarTexto } from "./services/llm.js?v=4";
-import { transcreverImagem, validarImagem } from "./services/vision.js?v=4";
+import { LIMITES, lerChaveSalva, salvarChave, apagarChaveSalva, lerModelos, salvarModelos, restaurarModelos } from "./config.js?v=5";
+import { testarChave } from "./gemini.js?v=5";
+import { analisarTexto } from "./services/llm.js?v=5";
+import { transcreverImagem, validarImagem } from "./services/vision.js?v=5";
 import {
   iniciarGravacao, transcreverAudio, falarTexto, falarComNavegador, pararVozDoNavegador, navegadorSuportaVoz,
-} from "./services/audio.js?v=4";
-import { detectarDadosSensiveis, mascararDados, resumirAchados, verificarEscopo } from "./ethics.js?v=4";
+} from "./services/audio.js?v=5";
+import { detectarDadosSensiveis, mascararDados, resumirAchados, verificarEscopo } from "./ethics.js?v=5";
 import {
   listarHistorico, adicionarAoHistorico, atualizarEntrada, buscarEntrada, removerEntrada, limparHistorico,
-} from "./history.js?v=4";
+} from "./history.js?v=5";
 import {
   mostrarStatus, mostrarErro, mostrarMensagemErro, limparErro, iniciarAbas, iniciarModal, abrirModalNaPrimeiraVisita, mostrarAlertaDados,
   renderizarResultado, renderizarHistorico, criar,
-} from "./ui.js?v=4";
+} from "./ui.js?v=5";
 
 const $ = (id) => document.getElementById(id);
 

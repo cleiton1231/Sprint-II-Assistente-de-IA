@@ -24,7 +24,7 @@ export const LIMITES = {
   maxImagemBytes: 4 * 1024 * 1024,     // 4 MB
   maxAudioSegundos: 60,                // ditado de até 60 s
   maxAudioBytes: 10 * 1024 * 1024,     // 10 MB para arquivos de áudio enviados
-  timeoutMs: 45000,                    // tempo máximo de espera por resposta da API
+  timeoutMs: 90000,                    // tempo máximo de espera (páginas densas de OCR levam ~45 s)
   maxHistorico: 20,                    // quantidade de análises guardadas na sessão
 };
 

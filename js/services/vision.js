@@ -11,8 +11,8 @@
 //     segurança: vêm de gemini.js;
 //   - imagem sem texto legível: o modelo responde SEM_TEXTO e avisamos o usuário.
 
-import { LIMITES } from "../config.js?v=4";
-import { chamarGemini, extrairTexto, ErroServico } from "../gemini.js?v=4";
+import { LIMITES } from "../config.js?v=5";
+import { chamarGemini, extrairTexto, ErroServico } from "../gemini.js?v=5";
 
 const TIPOS_ACEITOS = ["image/jpeg", "image/png", "image/webp"];
 
